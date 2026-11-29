@@ -137,8 +137,8 @@ Database (production, via the Supabase MCP):
   function grants tightened, `matches_with_teams` set to `security_invoker`, old
   `create_league(text)` dropped, `competition_standings()` and
   `next_unpredicted_match()` added, four World Cup shootout scores corrected.
-- `0011_server_written_ai_text` is **not applied yet**. Apply it right after this
-  branch is deployed (older clients still write `ai_verdict`/`ai_roast`).
+- `0011_server_written_ai_text` applied after the deploy of `7a882aa` went live
+  (browser can no longer write `ai_verdict`/`ai_roast`).
 
 Code:
 
