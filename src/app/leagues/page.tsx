@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { Trophy, Users } from 'lucide-react';
 import { CreateLeagueForm } from '@/components/CreateLeagueForm';
 import { SetupNotice } from '@/components/SetupNotice';
+import { getCompetitions } from '@/lib/data/public';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
-import type { Competition } from '@/lib/types';
 
 const title = 'Private leagues · FanBrain AI';
 const description = 'Create a private football prediction league and compete with your friends.';
@@ -31,9 +32,9 @@ export default async function LeaguesPage() {
   }
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!auth.user) {
+  if (!userId) {
     return (
       <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
         <h1 className="text-3xl font-black">Private leagues</h1>
@@ -44,17 +45,16 @@ export default async function LeaguesPage() {
   }
 
   // RLS scopes this to leagues the user is a member of.
-  const [leagueResult, competitionsResult] = await Promise.all([
+  const [leagueResult, competitions] = await Promise.all([
     supabase
       .from('leagues')
       .select('id, name, owner_id, invite_code, created_at, competition_id')
       .order('created_at', { ascending: false }),
-    supabase.from('competitions').select('id, code, name, season, is_active').order('name'),
+    getCompetitions(),
   ]);
   const leagues = (leagueResult.data ?? []) as LeagueRow[];
-  const competitions = (competitionsResult.data ?? []) as Competition[];
   const competitionNameById = new Map(competitions.map((c) => [c.id, c.name]));
-  const currentUserId = auth.user.id;
+  const currentUserId = userId;
 
   // Member counts for the leagues we can see (RLS lets members read co-members).
   const counts = new Map<string, number>();

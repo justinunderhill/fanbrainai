@@ -1,5 +1,9 @@
+import { revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { LEADERBOARD_TAG, MATCHES_TAG } from '@/lib/data/public';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { chunk, fetchAllPages } from '@/lib/supabase/queries';
 import { buildUpserts, type MatchRow, type TeamRow } from '@/lib/fixtures/football-data';
 import { scorePrediction, winnerSide } from '@/lib/scoring';
 import { sendResultNotifications } from '@/lib/notifications/send-result-notifications';
@@ -119,11 +123,15 @@ async function run(request: Request) {
   // 'scheduled' and wiping its settled score — that's what made played matches
   // appear "un-played". Any incoming row that would demote a match we've already
   // marked final is dropped; the rest upsert normally.
-  const { data: settled } = await supabase
-    .from('matches')
-    .select('external_match_id')
-    .eq('status', 'final');
-  const lockedFinal = new Set((settled ?? []).map((m: { external_match_id: string }) => m.external_match_id));
+  let settled: { external_match_id: string }[];
+  try {
+    settled = await fetchAllPages<{ external_match_id: string }>((from, to) =>
+      supabase.from('matches').select('external_match_id').eq('status', 'final').order('id').range(from, to),
+    );
+  } catch (error) {
+    return NextResponse.json({ error: `final matches lookup: ${(error as Error).message}` }, { status: 500 });
+  }
+  const lockedFinal = new Set(settled.map((m) => m.external_match_id));
   const matchesToWrite = matches.filter(
     (m) => !(lockedFinal.has(m.external_match_id) && m.status !== 'final'),
   );
@@ -136,33 +144,20 @@ async function run(request: Request) {
     return NextResponse.json({ error: `matches upsert: ${matchErr.message}` }, { status: 500 });
   }
 
-  // Settle points for matches that are now final with a known scoreline.
-  const { data: finalMatches } = await supabase
-    .from('matches')
-    .select('id,home_score,away_score,winner_team_id,home_team_id,away_team_id')
-    .eq('status', 'final')
-    .not('home_score', 'is', null)
-    .not('away_score', 'is', null);
+  // Fixtures and results are written: expire the cached public match reads
+  // (lists, match pages, standings) so the next visit sees this run.
+  revalidateTag(MATCHES_TAG, { expire: 0 });
 
-  let scored = 0;
-  for (const match of finalMatches ?? []) {
-    const actualWinnerSide = winnerSide(match.winner_team_id, match.home_team_id, match.away_team_id);
-    const { data: predictions } = await supabase.from('predictions').select('*').eq('match_id', match.id);
-    for (const prediction of predictions ?? []) {
-      const points = scorePrediction({
-        predictedHomeScore: prediction.predicted_home_score,
-        predictedAwayScore: prediction.predicted_away_score,
-        actualHomeScore: match.home_score,
-        actualAwayScore: match.away_score,
-        actualWinnerSide,
-        predictedWinnerSide: winnerSide(prediction.predicted_winner_team_id, match.home_team_id, match.away_team_id),
-      });
-      if (points !== prediction.points_awarded) {
-        await supabase.from('predictions').update({ points_awarded: points }).eq('id', prediction.id);
-        scored += 1;
-      }
-    }
+  // Settle points for every prediction on a final match with a known score.
+  let settlement: { finalPredictions: number; scored: number };
+  try {
+    settlement = await settlePredictions(supabase);
+  } catch (error) {
+    return NextResponse.json({ error: `settle: ${(error as Error).message}` }, { status: 500 });
   }
+
+  // Points may have moved: expire the cached leaderboard too.
+  revalidateTag(LEADERBOARD_TAG, { expire: 0 });
 
   // Notify users whose predicted matches just went final. Wrapped so a push
   // delivery problem can never fail the sync that already settled the points.
@@ -188,10 +183,78 @@ async function run(request: Request) {
     teamsUpserted: uniqueTeams.length,
     matchesUpserted: matchesToWrite.length,
     skippedDowngrades,
-    finalMatches: finalMatches?.length ?? 0,
-    predictionsScored: scored,
+    finalPredictions: settlement.finalPredictions,
+    predictionsScored: settlement.scored,
     notifications,
     reminders,
     ...(purgeSeed ? { purgedSeedMatches: purgedMatches, purgedSeedTeams: purgedTeams } : {}),
   }, { status: hasProviderErrors ? 502 : 200 });
+}
+
+type SettleRow = {
+  id: string;
+  points_awarded: number;
+  predicted_home_score: number;
+  predicted_away_score: number;
+  predicted_winner_team_id: string | null;
+  match: {
+    home_score: number;
+    away_score: number;
+    winner_team_id: string | null;
+    home_team_id: string;
+    away_team_id: string;
+  };
+};
+
+/**
+ * Re-scores every prediction on a final match and writes only the ones whose
+ * points changed. Re-scoring everything (not just newly-final matches) keeps
+ * provider score corrections flowing through. It used to issue one predictions
+ * query per final match on every run; now it's one paged join plus one update
+ * per (points value, chunk of ids) — normally zero updates.
+ */
+async function settlePredictions(supabase: SupabaseClient): Promise<{ finalPredictions: number; scored: number }> {
+  const rows = await fetchAllPages<SettleRow>((from, to) =>
+    supabase
+      .from('predictions')
+      .select(
+        'id, points_awarded, predicted_home_score, predicted_away_score, predicted_winner_team_id, ' +
+          'match:matches!inner(home_score, away_score, winner_team_id, home_team_id, away_team_id)',
+      )
+      .eq('match.status', 'final')
+      .not('match.home_score', 'is', null)
+      .not('match.away_score', 'is', null)
+      .order('id')
+      .range(from, to)
+      .overrideTypes<SettleRow[], { merge: false }>(),
+  );
+
+  const idsByPoints = new Map<number, string[]>();
+  for (const row of rows) {
+    const { match } = row;
+    const points = scorePrediction({
+      predictedHomeScore: row.predicted_home_score,
+      predictedAwayScore: row.predicted_away_score,
+      actualHomeScore: match.home_score,
+      actualAwayScore: match.away_score,
+      actualWinnerSide: winnerSide(match.winner_team_id, match.home_team_id, match.away_team_id),
+      predictedWinnerSide: winnerSide(row.predicted_winner_team_id, match.home_team_id, match.away_team_id),
+    });
+    if (points !== row.points_awarded) {
+      const ids = idsByPoints.get(points) ?? [];
+      ids.push(row.id);
+      idsByPoints.set(points, ids);
+    }
+  }
+
+  let scored = 0;
+  for (const [points, ids] of idsByPoints) {
+    for (const batch of chunk(ids)) {
+      const { error } = await supabase.from('predictions').update({ points_awarded: points }).in('id', batch);
+      if (error) throw new Error(`points update: ${error.message}`);
+      scored += batch.length;
+    }
+  }
+
+  return { finalPredictions: rows.length, scored };
 }

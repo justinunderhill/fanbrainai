@@ -5,6 +5,9 @@ import { CollapsibleShare } from '@/components/CollapsibleShare';
 import { CompetitionFilter } from '@/components/CompetitionFilter';
 import { SetupNotice } from '@/components/SetupNotice';
 import { YourRank } from '@/components/YourRank';
+import { getCompetitions, getLeaderboard, getLiveCompetitionIds, type LeaderboardRow } from '@/lib/data/public';
+import { rankTone } from '@/lib/rank-tone';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 import type { Competition } from '@/lib/types';
@@ -20,21 +23,9 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title, description, images: ['/leaderboard/og'] },
 };
 
-type Row = {
-  user_id: string;
-  display_name: string | null;
-  total_points: number;
-  correct_outcomes: number;
-  exact_scores: number;
-  total_predictions: number;
-};
+type Row = LeaderboardRow;
 
-function rankTone(index: number) {
-  if (index === 0) return 'border-amber-300/45 bg-amber-300/12 text-amber-100 shadow-[0_0_34px_rgba(251,191,36,0.18)]';
-  if (index === 1) return 'border-sky-200/35 bg-sky-300/10 text-sky-100';
-  if (index === 2) return 'border-orange-300/35 bg-orange-300/10 text-orange-100';
-  return 'border-white/10 bg-white/[0.03] text-gray-200';
-}
+const SHOWN_ROWS = 50;
 
 export default async function LeaderboardPage({
   searchParams,
@@ -43,43 +34,36 @@ export default async function LeaderboardPage({
 }) {
   const { competition: selectedCode } = await searchParams;
   const supabaseConfigured = hasSupabasePublicEnv();
-  let rows: Row[] = [];
+  let standings: Row[] = [];
   let me: { rank: number | null; row: Row } | null = null;
   let competitions: Competition[] = [];
   let liveCompetitionIds = new Set<string>();
 
   if (supabaseConfigured) {
     const supabase = await createClient();
-    const [competitionsResult, authResult, liveResult] = await Promise.all([
-      supabase.from('competitions').select('id, code, name, season, is_active').order('name'),
-      supabase.auth.getUser(),
-      supabase.from('matches').select('competition_id').eq('status', 'live'),
+    const [allCompetitions, userId, liveIds] = await Promise.all([
+      getCompetitions(),
+      getAuthUserId(supabase),
+      getLiveCompetitionIds(),
     ]);
-    competitions = (competitionsResult.data ?? []) as Competition[];
-    liveCompetitionIds = new Set((liveResult.data ?? []).map((m) => m.competition_id as string));
+    competitions = allCompetitions;
+    liveCompetitionIds = new Set(liveIds);
 
     // Default (no selection) scopes to active competitions only, so a retired
     // tournament's points don't linger on "the" leaderboard forever — an
     // explicit ?competition= code (including an archived one) always wins.
     const selected = selectedCode ? competitions.find((c) => c.code === selectedCode) : undefined;
-    const competitionId = selected?.id ?? null;
 
-    // One full-ordering fetch covers the top-50 display, "my" row, and "my" rank —
-    // rank can sit outside the top 50, but it's still just an index into this same
-    // list, so there's no need for separate top-50/mine/rank RPC calls.
-    const { data } = await supabase
-      .rpc('leaderboard', { p_competition_id: competitionId })
-      .select('*')
-      .order('total_points', { ascending: false });
-    const standings = (data ?? []) as Row[];
-    rows = standings.slice(0, 50);
+    // One full-ordering fetch covers the top-50 display, "my" row, and "my"
+    // rank (which can sit outside the top 50). Cached: it's the same for everyone.
+    standings = await getLeaderboard(selected?.id ?? null);
 
-    const { data: auth } = authResult;
-    if (auth.user) {
-      const index = standings.findIndex((r) => r.user_id === auth.user!.id);
+    if (userId) {
+      const index = standings.findIndex((r) => r.user_id === userId);
       if (index >= 0) me = { rank: index + 1, row: standings[index] };
     }
   }
+  const rows = standings.slice(0, SHOWN_ROWS);
   const podium = rows.slice(0, 3);
 
   return (
@@ -105,9 +89,9 @@ export default async function LeaderboardPage({
             />
           </div>
           <div className="grid grid-cols-3 gap-2 rounded-3xl border border-white/10 bg-gray-950/60 p-3 backdrop-blur">
-            <Stat label="Fans" value={rows.length} />
-            <Stat label="Picks" value={rows.reduce((sum, row) => sum + row.total_predictions, 0)} />
-            <Stat label="Exact" value={rows.reduce((sum, row) => sum + row.exact_scores, 0)} />
+            <Stat label="Fans" value={standings.length} />
+            <Stat label="Picks" value={standings.reduce((sum, row) => sum + row.total_predictions, 0)} />
+            <Stat label="Exact" value={standings.reduce((sum, row) => sum + row.exact_scores, 0)} />
           </div>
         </div>
       </section>
@@ -135,7 +119,7 @@ export default async function LeaderboardPage({
       {podium.length > 0 && (
         <section className="grid gap-3 md:grid-cols-3">
           {podium.map((row, index) => (
-            <div key={row.user_id} className={`relative overflow-hidden rounded-3xl border p-5 ${rankTone(index)}`}>
+            <div key={row.user_id} className={`relative overflow-hidden rounded-3xl border p-5 ${rankTone(index, { glow: true })}`}>
               <span className="field-arc pointer-events-none absolute inset-x-4 top-0 h-16 opacity-60" />
               <div className="relative flex items-start justify-between gap-3">
                 <div>
@@ -188,7 +172,7 @@ export default async function LeaderboardPage({
                 {rows.map((row, index) => (
                   <tr key={row.user_id} className="border-t border-white/10 transition-colors hover:bg-white/[0.04]">
                     <td className="px-4 py-4">
-                      <span className={`inline-flex h-9 w-9 items-center justify-center rounded-full border font-black ${rankTone(index)}`}>
+                      <span className={`inline-flex h-9 w-9 items-center justify-center rounded-full border font-black ${rankTone(index, { glow: true })}`}>
                         {index + 1}
                       </span>
                     </td>

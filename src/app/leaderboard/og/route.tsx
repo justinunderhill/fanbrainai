@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getLeaderboard } from '@/lib/data/public';
 
 // Dynamic OG image as a Route Handler (see /p/[token]/og for why the file convention
 // is avoided in this Next version). Renders the public leaderboard podium so a shared
@@ -9,32 +9,14 @@ export const dynamic = 'force-dynamic';
 
 const SIZE = { width: 1200, height: 630 };
 
-type Row = {
-  user_id: string;
-  display_name: string | null;
-  total_points: number;
-  exact_scores: number;
-  total_predictions: number;
-};
-
 const MEDALS = ['#fbbf24', '#cbd5e1', '#f59e0b'];
 
 export async function GET() {
-  const supabase = createAdminClient();
   // Same default scope as /leaderboard: active competitions only, so a shared
-  // link doesn't unfurl with a retired tournament's numbers baked in.
-  const { data } = await supabase
-    .rpc('leaderboard', { p_competition_id: null })
-    .select('user_id, display_name, total_points, exact_scores, total_predictions')
-    .order('total_points', { ascending: false })
-    .limit(3);
-  const podium = (data ?? []) as Row[];
-
-  // Aggregate footer stats across the whole board (not just the podium).
-  const { data: allRowsData } = await supabase
-    .rpc('leaderboard', { p_competition_id: null })
-    .select('total_predictions, exact_scores');
-  const allRows = (allRowsData ?? []) as { total_predictions: number; exact_scores: number }[];
+  // link doesn't unfurl with a retired tournament's numbers baked in. One cached
+  // read covers the podium and the whole-board footer stats.
+  const allRows = await getLeaderboard(null);
+  const podium = allRows.slice(0, 3);
   const fans = allRows.length;
   const picks = allRows.reduce((sum, r) => sum + (r.total_predictions ?? 0), 0);
   const exact = allRows.reduce((sum, r) => sum + (r.exact_scores ?? 0), 0);

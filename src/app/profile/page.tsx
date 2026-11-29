@@ -7,15 +7,21 @@ import { NextActionCard } from '@/components/NextActionCard';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { ProfileProgression } from '@/components/ProfileProgression';
 import { SetupNotice } from '@/components/SetupNotice';
-import { buildNextAction } from '@/lib/next-action';
+import { getActiveCompetitions } from '@/lib/data/public';
+import { buildNextAction, fetchNextUnpredictedMatch } from '@/lib/next-action';
 import { summarizeRecentPicks } from '@/lib/profile-progression';
 import { currentStreak } from '@/lib/scoring';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
+import { fetchAllPages } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/supabase/server';
-import type { MatchWithTeams, Prediction } from '@/lib/types';
+import type { MatchStatus, Prediction } from '@/lib/types';
 
 // created_at isn't on the shared Prediction type, so type the query result locally.
-type ProfilePrediction = Pick<Prediction, 'match_id' | 'points_awarded' | 'prediction_style'> & { created_at: string };
+type ProfilePrediction = Pick<Prediction, 'match_id' | 'points_awarded' | 'prediction_style'> & {
+  created_at: string;
+  match: { status: MatchStatus; kickoff_time: string; competition_id: string };
+};
 
 export default async function ProfilePage() {
   if (!hasSupabasePublicEnv()) {
@@ -23,9 +29,9 @@ export default async function ProfilePage() {
   }
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!auth.user) {
+  if (!userId) {
     return (
       <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8">
         <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
@@ -41,47 +47,44 @@ export default async function ProfilePage() {
     );
   }
 
-  // None of these four depend on each other — only on auth.user.id, already resolved above.
-  const [{ data: profile }, { data: userRow }, { data: predictionData }, { data: allMatchData }] = await Promise.all([
-    supabase.from('fan_profiles').select('*').eq('user_id', auth.user.id).maybeSingle(),
-    supabase.from('users').select('display_name').eq('id', auth.user.id).maybeSingle(),
-    // Prediction streak: 🔥 correct calls in a row across settled picks (see currentStreak).
-    // prediction_style + created_at also drive the post-unlock progression panel.
-    supabase.from('predictions').select('match_id, points_awarded, prediction_style, created_at').eq('user_id', auth.user.id),
-    supabase.from('matches_with_teams').select('*').order('kickoff_time', { ascending: true }),
+  // None of these depend on each other — only on the user id resolved above.
+  // Each pick carries the bits of its match the streak and next action need,
+  // instead of fetching every match in the database.
+  const [{ data: profile }, { data: userRow }, predictions, activeCompetitions, nextMatch] = await Promise.all([
+    supabase.from('fan_profiles').select('*').eq('user_id', userId).maybeSingle(),
+    supabase.from('users').select('display_name').eq('id', userId).maybeSingle(),
+    fetchAllPages<ProfilePrediction>((from, to) =>
+      supabase
+        .from('predictions')
+        .select('match_id, points_awarded, prediction_style, created_at, match:matches!inner(status, kickoff_time, competition_id)')
+        .eq('user_id', userId)
+        .order('match_id')
+        .range(from, to)
+        .overrideTypes<ProfilePrediction[], { merge: false }>(),
+    ).catch((error) => {
+      console.error('profile predictions failed', error);
+      return [] as ProfilePrediction[];
+    }),
+    getActiveCompetitions(),
+    fetchNextUnpredictedMatch(supabase),
   ]);
-  const predictions = (predictionData ?? []) as ProfilePrediction[];
-  const allMatches = (allMatchData ?? []) as MatchWithTeams[];
   const nextAction = buildNextAction({
     signedIn: true,
-    matches: allMatches,
-    predictions,
+    predictionCount: predictions.length,
+    pendingCount: predictions.filter((p) => p.match.status !== 'final').length,
+    nextMatch,
     hasProfile: Boolean(profile),
   });
-  let streak = { current: 0, best: 0 };
-  if (predictions.length > 0) {
-    // Scoped to active competitions, same as the default leaderboard — otherwise
-    // a run that includes an archived tournament's matches (e.g. WC2026) would
-    // read differently here than the points total the leaderboard shows.
-    const [{ data: matchData }, { data: activeCompetitionsData }] = await Promise.all([
-      supabase
-        .from('matches_with_teams')
-        .select('id, status, kickoff_time, competition_id')
-        .in('id', predictions.map((p) => p.match_id))
-        .eq('status', 'final'),
-      supabase.from('competitions').select('id').eq('is_active', true),
-    ]);
-    const activeCompetitionIds = new Set((activeCompetitionsData ?? []).map((c) => c.id as string));
-    const matchesById = new Map(
-      ((matchData ?? []) as Pick<MatchWithTeams, 'id' | 'status' | 'kickoff_time' | 'competition_id'>[])
-        .filter((m) => activeCompetitionIds.has(m.competition_id))
-        .map((m) => [m.id, m]),
-    );
-    const settled = predictions
-      .map((prediction) => ({ prediction, match: matchesById.get(prediction.match_id) }))
-      .filter((row): row is { prediction: typeof row.prediction; match: NonNullable<typeof row.match> } => Boolean(row.match));
-    streak = currentStreak(settled);
-  }
+
+  // Prediction streak, scoped to active competitions like the default
+  // leaderboard — otherwise a run that includes an archived tournament (e.g.
+  // WC2026) would read differently here than the points total on the board.
+  const activeCompetitionIds = new Set(activeCompetitions.map((c) => c.id));
+  const streak = currentStreak(
+    predictions
+      .filter((p) => p.match.status === 'final' && activeCompetitionIds.has(p.match.competition_id))
+      .map((p) => ({ prediction: p, match: p.match })),
+  );
 
   // Picks made after the profile was last generated, summarised by trait lean. Drives the
   // post-unlock progression panel; null until a profile exists.
@@ -124,7 +127,7 @@ export default async function ProfilePage() {
             <h2 className="text-2xl font-black">Personality pending</h2>
             <p className="mt-3 text-gray-300">No AI profile yet. Reach five predictions, then generate your profile.</p>
           </div>
-          <GenerateProfileButton userId={auth.user.id} displayName={userRow?.display_name} />
+          <GenerateProfileButton userId={userId} displayName={userRow?.display_name} />
         </section>
       ) : (
         <>
@@ -148,7 +151,7 @@ export default async function ProfilePage() {
                   <RefreshCw size={15} className="text-amber-200" />
                   Made more picks since this was generated?
                 </p>
-                <GenerateProfileButton userId={auth.user.id} displayName={userRow?.display_name} hasProfile />
+                <GenerateProfileButton userId={userId} displayName={userRow?.display_name} hasProfile />
               </div>
             </div>
           </div>

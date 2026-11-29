@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { buildProfilePrompt } from '@/lib/ai/prompts';
-import { generateText } from '@/lib/ai/openai';
+import { buildProfilePrompt, FAN_PERSONALITY_TYPES } from '@/lib/ai/prompts';
+import { generateJson } from '@/lib/ai/openai';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { rateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
@@ -14,34 +14,40 @@ type FanProfileResponse = {
   summary: string;
 };
 
-// LLMs often wrap JSON in markdown fences (```json ... ```) or add stray
-// prose. Pull out the JSON object before parsing.
-function extractJsonObject(raw: string): string {
-  let text = raw.trim();
+const SCORE_KEYS = ['logic_score', 'chaos_score', 'loyalty_score', 'risk_score'] as const;
 
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenced) text = fenced[1].trim();
+// Strict structured-output schema: the model can only return these keys, and
+// personality_type is limited to the known types.
+const PROFILE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['personality_type', ...SCORE_KEYS, 'summary'],
+  properties: {
+    personality_type: { type: 'string', enum: [...FAN_PERSONALITY_TYPES] },
+    logic_score: { type: 'integer' },
+    chaos_score: { type: 'integer' },
+    loyalty_score: { type: 'integer' },
+    risk_score: { type: 'integer' },
+    summary: { type: 'string' },
+  },
+};
 
-  const first = text.indexOf('{');
-  const last = text.lastIndexOf('}');
-  if (first !== -1 && last > first) {
-    text = text.slice(first, last + 1);
-  }
-
-  return text;
-}
+// The most recent picks describe how the fan predicts now.
+const PROFILE_PICK_LIMIT = 30;
 
 function isFanProfileResponse(value: unknown): value is FanProfileResponse {
   if (!value || typeof value !== 'object') return false;
   const profile = value as Partial<Record<keyof FanProfileResponse, unknown>>;
   return (
     typeof profile.personality_type === 'string' &&
-    typeof profile.logic_score === 'number' &&
-    typeof profile.chaos_score === 'number' &&
-    typeof profile.loyalty_score === 'number' &&
-    typeof profile.risk_score === 'number' &&
-    typeof profile.summary === 'string'
+    typeof profile.summary === 'string' &&
+    SCORE_KEYS.every((key) => typeof profile[key] === 'number')
   );
+}
+
+/** fan_profiles enforces 0–100 integers; keep a stray model value from failing the save. */
+function clampScore(value: number): number {
+  return Math.min(100, Math.max(0, Math.round(value)));
 }
 
 export async function POST(request: Request) {
@@ -65,18 +71,22 @@ export async function POST(request: Request) {
       .from('predictions')
       .select('predicted_home_score,predicted_away_score,predicted_outcome,prediction_style,points_awarded')
       .eq('user_id', userId)
-      .limit(30);
+      .order('created_at', { ascending: false })
+      .limit(PROFILE_PICK_LIMIT);
 
     if (!predictions || predictions.length < 5) {
       return NextResponse.json({ error: 'At least five predictions are required to generate a profile.' }, { status: 400 });
     }
 
     const summary = predictions.map((p, i) => `${i + 1}. ${p.predicted_home_score}-${p.predicted_away_score}, outcome ${p.predicted_outcome}, style ${p.prediction_style}, points ${p.points_awarded}`).join('\n');
-    const raw = await generateText(buildProfilePrompt({ displayName: body.displayName ?? 'This fan', predictionSummary: summary }));
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(extractJsonObject(raw));
+      parsed = await generateJson(
+        buildProfilePrompt({ displayName: body.displayName ?? 'This fan', predictionSummary: summary }),
+        'fan_profile',
+        PROFILE_SCHEMA,
+      );
     } catch {
       return NextResponse.json({ error: 'AI profile response was not valid JSON.' }, { status: 502 });
     }
@@ -85,9 +95,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'AI profile response was not valid.' }, { status: 502 });
     }
 
-    await supabase.from('fan_profiles').upsert({ user_id: userId, ...parsed, updated_at: new Date().toISOString() });
+    const profile: FanProfileResponse = {
+      personality_type: parsed.personality_type,
+      logic_score: clampScore(parsed.logic_score),
+      chaos_score: clampScore(parsed.chaos_score),
+      loyalty_score: clampScore(parsed.loyalty_score),
+      risk_score: clampScore(parsed.risk_score),
+      summary: parsed.summary,
+    };
 
-    return NextResponse.json(parsed);
+    const { error: saveError } = await supabase
+      .from('fan_profiles')
+      .upsert({ user_id: userId, ...profile, updated_at: new Date().toISOString() });
+    if (saveError) {
+      return NextResponse.json({ error: 'Could not save your profile. Please try again.' }, { status: 500 });
+    }
+
+    return NextResponse.json(profile);
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
   }

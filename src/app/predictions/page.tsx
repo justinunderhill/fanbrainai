@@ -2,8 +2,10 @@ import Link from 'next/link';
 import { NextActionCard } from '@/components/NextActionCard';
 import { PredictionRow } from '@/components/PredictionRow';
 import { SetupNotice } from '@/components/SetupNotice';
-import { buildNextAction } from '@/lib/next-action';
+import { buildNextAction, fetchNextUnpredictedMatch } from '@/lib/next-action';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
+import { fetchAllPages, MATCH_WITH_TEAMS_SELECT } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/supabase/server';
 import type { MatchWithTeams, Prediction } from '@/lib/types';
 
@@ -13,9 +15,9 @@ export default async function PredictionsPage() {
   }
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!auth.user) {
+  if (!userId) {
     return (
       <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
         <h1 className="text-3xl font-black">Your picks</h1>
@@ -25,23 +27,19 @@ export default async function PredictionsPage() {
     );
   }
 
-  const [predictionResult, matchResult] = await Promise.all([
+  // The user's picks with their matches embedded: one query, and only the
+  // matches this user actually predicted.
+  const predictions = await fetchAllPages<Prediction & { match: MatchWithTeams | null }>((from, to) =>
     supabase
       .from('predictions')
-      .select('*')
-      .eq('user_id', auth.user.id),
-    supabase
-      .from('matches_with_teams')
-      .select('*')
-      .order('kickoff_time', { ascending: true }),
-  ]);
-  const { data: predictionData } = predictionResult;
-  const predictions = (predictionData ?? []) as Prediction[];
-
-  const { data: allMatchData } = matchResult;
-  const allMatches = (allMatchData ?? []) as MatchWithTeams[];
-  const matchesById = new Map(allMatches.map((m) => [m.id, m]));
-  const nextAction = buildNextAction({ signedIn: true, matches: allMatches, predictions });
+      .select(`*, match:matches(${MATCH_WITH_TEAMS_SELECT})`)
+      .eq('user_id', userId)
+      .order('id')
+      .range(from, to),
+  ).catch((error) => {
+    console.error('predictions page failed', error);
+    return [];
+  });
 
   // Pair each prediction with its match, then order: upcoming (still editable)
   // first by soonest kickoff, then everything else by most recent kickoff.
@@ -49,8 +47,18 @@ export default async function PredictionsPage() {
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const rows = predictions
-    .map((prediction) => ({ prediction, match: matchesById.get(prediction.match_id) }))
-    .filter((row): row is { prediction: Prediction; match: MatchWithTeams } => Boolean(row.match));
+    .filter((row) => row.match)
+    .map(({ match, ...prediction }) => ({ prediction: prediction as Prediction, match: match! }));
+
+  // Only shown when there are no picks yet, so only then look up the next match.
+  const nextAction = rows.length === 0
+    ? buildNextAction({
+        signedIn: true,
+        predictionCount: 0,
+        pendingCount: 0,
+        nextMatch: await fetchNextUnpredictedMatch(supabase),
+      })
+    : null;
 
   const upcoming = rows
     .filter((r) => r.match.status === 'scheduled' && new Date(r.match.kickoff_time).getTime() > now)
@@ -66,7 +74,7 @@ export default async function PredictionsPage() {
         <p className="mt-2 text-gray-400">Everything you&apos;ve called. Edit anything that hasn&apos;t kicked off yet.</p>
       </div>
 
-      {rows.length === 0 ? (
+      {nextAction ? (
         <NextActionCard action={nextAction} />
       ) : (
         <div className="space-y-8">

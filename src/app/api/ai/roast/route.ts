@@ -6,6 +6,12 @@ import { createClient } from '@/lib/supabase/server';
 import { rateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 import type { MatchWithTeams, PredictionStyle } from '@/lib/types';
 
+/**
+ * Roasts a pick. Fans can roast a scoreline before saving it, so the pick comes
+ * from the request body; the roast is only stored when it matches the caller's
+ * saved prediction for this match, so a stored roast always describes the pick
+ * it sits on. Written server-side; the browser has no write access to ai_roast.
+ */
 export async function POST(request: Request) {
   try {
     const authClient = await createClient();
@@ -33,6 +39,15 @@ export async function POST(request: Request) {
       predictionStyle: body.predictionStyle,
     });
     const text = await generateText(prompt);
+
+    const { error: saveError } = await supabase
+      .from('predictions')
+      .update({ ai_roast: text })
+      .eq('match_id', body.matchId)
+      .eq('user_id', auth.user.id)
+      .eq('predicted_home_score', body.homeScore)
+      .eq('predicted_away_score', body.awayScore);
+    if (saveError) console.error('saving ai_roast failed', saveError.message);
 
     return NextResponse.json({ text });
   } catch (error) {

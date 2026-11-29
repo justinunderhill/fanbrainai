@@ -70,6 +70,10 @@ export function PredictionForm({
   // Once a pick is saved we surface "what's next" navigation so the user isn't
   // stranded on this page with only the top nav to escape.
   const [saved, setSaved] = useState(isEditing);
+  // Whether this user already has a row for the match. Seeded from the server
+  // (initialPrediction) and flipped after the first insert, so saving doesn't
+  // need an extra "does a row exist?" round trip first.
+  const [hasRow, setHasRow] = useState(isEditing);
   // Flips true only after a brand-new prediction is saved, which is when we offer
   // result notifications (PushOptIn self-gates on support + prior dismissal).
   const [offerPush, setOfferPush] = useState(false);
@@ -122,31 +126,24 @@ export function PredictionForm({
       user_reason: reason,
     };
 
-    const { data: existingPrediction, error: existingPredictionError } = await supabase
+    const updateExisting = () => supabase
       .from('predictions')
-      .select('id')
+      .update(predictionFields)
       .eq('user_id', authUser.id)
-      .eq('match_id', match.id)
-      .maybeSingle();
+      .eq('match_id', match.id);
 
-    if (existingPredictionError) {
-      setMessage(getPredictionErrorMessage(existingPredictionError.message));
-      setLoading(false);
-      return;
+    let isNewPick = false;
+    let { error } = hasRow
+      ? await updateExisting()
+      : await supabase.from('predictions').insert({ user_id: authUser.id, match_id: match.id, ...predictionFields });
+    if (!hasRow) {
+      if (error?.message.toLowerCase().includes('duplicate key')) {
+        // Saved from another tab or device since this page loaded.
+        ({ error } = await updateExisting());
+      } else if (!error) {
+        isNewPick = true;
+      }
     }
-
-    const { error } = existingPrediction
-      ? await supabase
-        .from('predictions')
-        .update(predictionFields)
-        .eq('id', existingPrediction.id)
-      : await supabase
-        .from('predictions')
-        .insert({
-          user_id: authUser.id,
-          match_id: match.id,
-          ...predictionFields,
-        });
 
     if (error) {
       setMessage(getPredictionErrorMessage(error.message));
@@ -154,9 +151,10 @@ export function PredictionForm({
       return;
     }
 
+    setHasRow(true);
     setSaved(true);
-    // A new pick (no pre-existing row) is the moment to offer result alerts.
-    if (!existingPrediction) setOfferPush(true);
+    // A brand-new pick is the moment to offer result alerts.
+    if (isNewPick) setOfferPush(true);
 
     // Only (re)generate the AI verdict when the score or style actually changed.
     // Editing just the reason text keeps the existing verdict and saves a call.
@@ -173,10 +171,11 @@ export function PredictionForm({
       return;
     }
 
+    // The route judges the pick as saved above and stores the verdict itself.
     const verdictResponse = await fetch('/api/ai/verdict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ matchId: match.id, homeScore, awayScore, predictionStyle, reason }),
+      body: JSON.stringify({ matchId: match.id }),
     });
     const verdict = await verdictResponse.json();
     if (!verdictResponse.ok) {
@@ -188,11 +187,6 @@ export function PredictionForm({
     setAiVerdict(verdict.text ?? null);
     if (verdict.text) {
       lastVerdictPick.current = { home: homeScore, away: awayScore, style: predictionStyle };
-      await supabase
-        .from('predictions')
-        .update({ ai_verdict: verdict.text })
-        .eq('user_id', authUser.id)
-        .eq('match_id', match.id);
     }
 
     setMessage(
@@ -218,16 +212,8 @@ export function PredictionForm({
       return;
     }
 
+    // The route stores the roast itself when it matches the saved pick.
     setAiRoast(roast.text ?? null);
-
-    if (authUser && roast.text) {
-      const supabase = createClient();
-      await supabase
-        .from('predictions')
-        .update({ ai_roast: roast.text })
-        .eq('user_id', authUser.id)
-        .eq('match_id', match.id);
-    }
     setLoading(false);
   }
 

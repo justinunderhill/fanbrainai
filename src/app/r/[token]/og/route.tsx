@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { pointsBadge } from '@/lib/scoring';
+import { MATCH_WITH_TEAMS_SELECT } from '@/lib/supabase/queries';
 import type { MatchWithTeams } from '@/lib/types';
 
 // Dynamic OG image as a Route Handler rather than the `opengraph-image` file convention:
@@ -15,25 +16,25 @@ const SIZE = { width: 1200, height: 630 };
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const supabase = createAdminClient();
-  const { data: prediction } = await supabase
+  // One query: the pick with its match and the fan's display name embedded.
+  const { data } = await supabase
     .from('predictions')
-    .select('user_id, match_id, predicted_home_score, predicted_away_score, points_awarded')
+    .select(
+      `predicted_home_score, predicted_away_score, points_awarded, match:matches(${MATCH_WITH_TEAMS_SELECT}), user:users(display_name)`,
+    )
     .eq('share_token', token)
     .maybeSingle();
-
-  let match: MatchWithTeams | null = null;
-  let displayName = 'A FanBrain fan';
-  if (prediction) {
-    const { data: matchRow } = await supabase
-      .from('matches_with_teams')
-      .select('*')
-      .eq('id', prediction.match_id)
-      .maybeSingle();
-    match = (matchRow as MatchWithTeams | null) ?? null;
-
-    const { data: userRow } = await supabase.from('users').select('display_name').eq('id', prediction.user_id).maybeSingle();
-    displayName = userRow?.display_name?.trim() || displayName;
-  }
+  const prediction = data as
+    | {
+        predicted_home_score: number;
+        predicted_away_score: number;
+        points_awarded: number;
+        match: MatchWithTeams | null;
+        user: { display_name: string | null } | null;
+      }
+    | null;
+  const match = prediction?.match ?? null;
+  const displayName = prediction?.user?.display_name?.trim() || 'A FanBrain fan';
 
   // Branded fallback when the token doesn't resolve (or the match isn't final yet),
   // so the link still unfurls cleanly.

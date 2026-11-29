@@ -46,8 +46,8 @@ OPENAI_API_KEY=
 
 1. Create a new Supabase project.
 2. Open SQL Editor.
-3. Run `supabase/schema.sql`.
-4. Run `supabase/seed.sql`.
+3. Run `supabase/schema.sql` (the full current schema; `supabase/migrations/` is the change history for existing databases).
+4. Run `supabase/seed.sql` (optional sample fixtures).
 5. Enable email magic links in Supabase Auth.
 6. Enable email/password sign-ins in Supabase Auth for local testing.
 7. Add these redirect URLs in Supabase Auth settings:
@@ -116,10 +116,10 @@ add a `users.last_recap_seen_at` column and read/write it server-side instead.
 
 ## Current status & roadmap
 
-The World Cup 2026 loop (predict → AI verdict → score → leaderboard → share) is live in production. Multi-competition expansion is in the architecture/planning phase — see `docs/` for the full picture:
+The prediction loop (predict → AI verdict → score → leaderboard → share) is live in production for the Premier League and Champions League, with the 2026 World Cup archived. See `docs/` for the full picture:
 
 - `docs/architecture/CURRENT_STATE_AUDIT.md` — what's hardcoded to one tournament today.
-- `docs/architecture/DATA_MODEL.md` — the additive schema change (draft migration at `supabase/migrations/0004_competitions.sql`, not yet applied to production).
+- `docs/architecture/DATA_MODEL.md` — the additive competitions schema change (`supabase/migrations/0004_competitions.sql`, applied).
 - `docs/data-providers/PROVIDER_EVALUATION.md` — football-data.org (PL/CL) + API-Football (South African Premiership) provider decision.
 - `docs/rollout/FOOTBALL_MVP.md` — rollout stages and acceptance criteria for the football expansion.
 - `docs/decisions/` — ADRs recording the provider-neutral adapter pattern and the decision to defer a full multi-sport domain model until a second sport is actually in scope.

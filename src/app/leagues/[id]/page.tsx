@@ -6,6 +6,8 @@ import { InviteLink } from '@/components/InviteLink';
 import { LeagueActions } from '@/components/LeagueActions';
 import { TransferOwnership } from '@/components/TransferOwnership';
 import { SetupNotice } from '@/components/SetupNotice';
+import { rankTone } from '@/lib/rank-tone';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
 
@@ -24,12 +26,6 @@ type StandingRow = {
   total_predictions: number;
 };
 
-function rankTone(index: number) {
-  if (index === 0) return 'border-amber-300/45 bg-amber-300/12 text-amber-100';
-  if (index === 1) return 'border-sky-200/35 bg-sky-300/10 text-sky-100';
-  if (index === 2) return 'border-orange-300/35 bg-orange-300/10 text-orange-100';
-  return 'border-white/10 bg-white/[0.03] text-gray-200';
-}
 
 export default async function LeagueDetailPage({ params }: { params: Promise<{ id: string }> }) {
   if (!hasSupabasePublicEnv()) {
@@ -38,9 +34,9 @@ export default async function LeagueDetailPage({ params }: { params: Promise<{ i
 
   const { id } = await params;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const userId = await getAuthUserId(supabase);
 
-  if (!auth.user) {
+  if (!userId) {
     return (
       <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
         <h1 className="text-3xl font-black">League</h1>
@@ -69,7 +65,7 @@ export default async function LeagueDetailPage({ params }: { params: Promise<{ i
 
   const rows = (standingsResult.data ?? []) as StandingRow[];
   const podium = rows.slice(0, 3);
-  const currentUserId = auth.user.id;
+  const currentUserId = userId;
   const isOwner = league.owner_id === currentUserId;
 
   return (

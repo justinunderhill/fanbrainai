@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import webpush from 'web-push';
+import { ensureVapid } from '@/lib/notifications/web-push';
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL } from '@/lib/site-url';
 
@@ -12,13 +13,9 @@ export const runtime = 'nodejs';
  * subscriptions. Returns how many endpoints accepted the push.
  */
 export async function POST() {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || 'mailto:hello@fanbrainai.com';
-  if (!publicKey || !privateKey) {
+  if (!ensureVapid()) {
     return NextResponse.json({ error: 'Push is not configured on the server.' }, { status: 500 });
   }
-  webpush.setVapidDetails(subject, publicKey, privateKey);
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();

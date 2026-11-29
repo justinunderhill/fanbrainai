@@ -1,5 +1,5 @@
-import webpush from 'web-push';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ensureVapid, loadSubscriptionsByUser, sendToSubscriptions } from '@/lib/notifications/web-push';
 import { SITE_URL } from '@/lib/site-url';
 
 /** How far ahead of kickoff we nudge users who haven't predicted yet. */
@@ -12,35 +12,14 @@ type UpcomingMatchRow = {
   away_team: { name: string; emoji_flag: string | null };
 };
 
-type SubscriptionRow = {
-  id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-};
-
 type Summary = { usersNotified: number; remindersMarked: number; deadSubscriptions: number };
-
-let vapidConfigured = false;
-
-/** Lazily wire VAPID details from env; returns false if keys are missing. */
-function ensureVapid(): boolean {
-  if (vapidConfigured) return true;
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || 'mailto:hello@fanbrainai.com';
-  if (!publicKey || !privateKey) return false;
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  vapidConfigured = true;
-  return true;
-}
 
 /**
  * Sends one batched "get your picks in" push per opted-in user who still hasn't
  * predicted a match kicking off within the next REMINDER_WINDOW_HOURS. Records
  * each (user, match) nudge in `prediction_reminders` so re-runs of the 30-min
  * sync never re-ping for the same match. Only users with a live push
- * subscription are eligible. Never throws — delivery problems are swallowed so a
+ * subscription are eligible. Delivery problems are swallowed per subscription so a
  * notification failure can't break the result sync that calls this.
  */
 export async function sendPredictionReminders(supabase: SupabaseClient): Promise<Summary> {
@@ -66,7 +45,7 @@ export async function sendPredictionReminders(supabase: SupabaseClient): Promise
   const windowMatchIds = Array.from(matchById.keys());
 
   // Eligible users = those with at least one push subscription. No point nudging
-  // someone who can't receive a push.
+  // someone who can't receive a push. One query loads every subscription.
   const { data: subRows } = await supabase
     .from('push_subscriptions')
     .select('user_id')
@@ -74,6 +53,7 @@ export async function sendPredictionReminders(supabase: SupabaseClient): Promise
 
   const eligibleUserIds = Array.from(new Set((subRows ?? []).map((r) => r.user_id)));
   if (!eligibleUserIds.length) return summary;
+  const subscriptionsByUser = await loadSubscriptionsByUser(supabase, eligibleUserIds);
 
   // Predictions and prior reminders already covering these window matches, so we
   // only nudge about matches a user has neither predicted nor been reminded of.
@@ -105,42 +85,12 @@ export async function sendPredictionReminders(supabase: SupabaseClient): Promise
     const missing = windowMatchIds.filter((id) => !covered.has(id));
     if (!missing.length) continue;
 
-    const { data: subscriptions } = await supabase
-      .from('push_subscriptions')
-      .select('id, endpoint, p256dh, auth')
-      .eq('user_id', userId)
-      .returns<SubscriptionRow[]>();
-
-    // Subscriptions may have been pruned since the eligibility scan above. Mark
-    // the reminders anyway so we don't accrue a backlog that fires on re-subscribe.
-    if (!subscriptions?.length) {
-      markedReminders.push(...missing.map((matchId) => ({ user_id: userId, match_id: matchId })));
-      continue;
+    const subscriptions = subscriptionsByUser.get(userId) ?? [];
+    if (subscriptions.length) {
+      const { delivered, dead } = await sendToSubscriptions(supabase, subscriptions, buildMessage(missing, matchById));
+      if (delivered) summary.usersNotified += 1;
+      summary.deadSubscriptions += dead;
     }
-
-    const { title, body, url } = buildMessage(missing, matchById);
-    const payload = JSON.stringify({ title, body, url });
-
-    let deliveredToAny = false;
-    for (const subscription of subscriptions) {
-      try {
-        await webpush.sendNotification(
-          { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
-          payload,
-        );
-        deliveredToAny = true;
-      } catch (error) {
-        const statusCode = (error as { statusCode?: number }).statusCode;
-        // 404/410 mean the subscription is gone for good — prune it.
-        if (statusCode === 404 || statusCode === 410) {
-          await supabase.from('push_subscriptions').delete().eq('id', subscription.id);
-          summary.deadSubscriptions += 1;
-        }
-        // Other errors (network, transient 5xx) are left for the next sync run.
-      }
-    }
-
-    if (deliveredToAny) summary.usersNotified += 1;
     // Mark regardless of per-endpoint failures: re-nudging on the next 30-min run
     // would be more annoying than dropping a single reminder.
     markedReminders.push(...missing.map((matchId) => ({ user_id: userId, match_id: matchId })));

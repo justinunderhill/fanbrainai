@@ -3,10 +3,8 @@ import { Crown, Table2 } from 'lucide-react';
 import { SetupNotice } from '@/components/SetupNotice';
 import { StandingsTabs } from '@/components/StandingsTabs';
 import { TeamBadge } from '@/components/TeamBadge';
-import { getStandings } from '@/lib/standings';
+import { getActiveCompetitions, getCompetitionStandings } from '@/lib/data/public';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
-import { createClient } from '@/lib/supabase/server';
-import type { Competition } from '@/lib/types';
 
 const title = 'League table · FanBrain AI';
 const description = 'See who tops the log for every competition FanBrain covers.';
@@ -29,16 +27,9 @@ export default async function TablePage({
     return <SetupNotice />;
   }
 
-  const supabase = await createClient();
-  const { data: competitionsData } = await supabase
-    .from('competitions')
-    .select('id, code, name, season, is_active')
-    .eq('is_active', true)
-    .order('name');
-  const competitions = (competitionsData ?? []) as Competition[];
-
+  const competitions = await getActiveCompetitions();
   const selected = (selectedCode ? competitions.find((c) => c.code === selectedCode) : undefined) ?? competitions[0];
-  const rows = selected ? await getStandings(supabase, selected.id) : [];
+  const rows = selected ? await getCompetitionStandings(selected.id) : [];
 
   return (
     <div className="space-y-6">

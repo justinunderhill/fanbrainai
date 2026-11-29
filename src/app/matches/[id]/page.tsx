@@ -4,12 +4,29 @@ import { SetupNotice } from '@/components/SetupNotice';
 import { TeamBadge } from '@/components/TeamBadge';
 import { TeamFormPanel } from '@/components/TeamForm';
 import { RefreshResults } from '@/components/MatchUpdates';
+import { getMatch, getTeamForm } from '@/lib/data/public';
+import { fetchNextUnpredictedMatch } from '@/lib/next-action';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
-import { getTeamForm } from '@/lib/team-form';
-import { nextPredictableMatch } from '@/lib/next-action';
 import { formatKickoff } from '@/lib/utils';
 import type { MatchWithTeams, Prediction } from '@/lib/types';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function getViewerData(matchId: string): Promise<{ initialPrediction: Prediction | null; nextMatch: MatchWithTeams | null }> {
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+  if (!userId) return { initialPrediction: null, nextMatch: null };
+
+  // The user's existing pick (RLS restricts this to their own row) so the form
+  // can pre-fill for editing, plus the next match to keep the loop going.
+  const [existingResult, nextMatch] = await Promise.all([
+    supabase.from('predictions').select('*').eq('match_id', matchId).eq('user_id', userId).maybeSingle(),
+    fetchNextUnpredictedMatch(supabase, matchId),
+  ]);
+  return { initialPrediction: (existingResult.data as Prediction | null) ?? null, nextMatch };
+}
 
 export default async function MatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   if (!hasSupabasePublicEnv()) {
@@ -17,59 +34,19 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   }
 
   const { id } = await params;
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from('matches_with_teams')
-    .select('*')
-    .eq('id', id)
-    .single();
-
-  if (!data) notFound();
-  const match = data as MatchWithTeams;
+  // A malformed id can't match anything; skip the query (and its error log).
+  if (!UUID_PATTERN.test(id)) notFound();
+  const match = await getMatch(id);
+  if (!match) notFound();
 
   // Recent form for both sides, drawn from completed matches already in our DB
   // (no extra API call). Shown above the prediction form so picks can be backed
   // by how each team has actually been playing.
-  const [homeForm, awayForm, authResult] = await Promise.all([
-    getTeamForm(supabase, match.home_team.id),
-    getTeamForm(supabase, match.away_team.id),
-    supabase.auth.getUser(),
+  const [homeForm, awayForm, { initialPrediction, nextMatch }] = await Promise.all([
+    getTeamForm(match.home_team.id),
+    getTeamForm(match.away_team.id),
+    getViewerData(id),
   ]);
-
-  // Load the signed-in user's existing pick (if any) so the form can pre-fill
-  // for editing rather than starting from defaults. RLS restricts this to the
-  // user's own row.
-  const { data: { user } } = authResult;
-  let initialPrediction: Prediction | null = null;
-  let nextMatch: MatchWithTeams | null = null;
-  if (user) {
-    const [existingResult, predictionsResult, upcomingResult] = await Promise.all([
-      supabase
-        .from('predictions')
-        .select('*')
-        .eq('match_id', id)
-        .eq('user_id', user.id)
-        .maybeSingle(),
-      supabase
-        .from('predictions')
-        .select('match_id')
-        .eq('user_id', user.id),
-      supabase
-        .from('matches_with_teams')
-        .select('*')
-        .eq('status', 'scheduled')
-        .order('kickoff_time', { ascending: true }),
-    ]);
-    const { data: existing } = existingResult;
-    initialPrediction = (existing as Prediction | null) ?? null;
-
-    const { data: predictions } = predictionsResult;
-    const predictedIds = new Set((predictions ?? []).map((prediction) => prediction.match_id as string));
-    predictedIds.add(id);
-
-    const { data: upcomingMatches } = upcomingResult;
-    nextMatch = nextPredictableMatch((upcomingMatches ?? []) as MatchWithTeams[], predictedIds);
-  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

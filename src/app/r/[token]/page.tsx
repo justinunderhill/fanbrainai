@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { Sparkles, Trophy } from 'lucide-react';
 import { TeamBadge } from '@/components/TeamBadge';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { pointsBadge } from '@/lib/scoring';
+import { MATCH_WITH_TEAMS_SELECT } from '@/lib/supabase/queries';
 import { advancingTeam } from '@/lib/utils';
 import type { MatchWithTeams, Prediction } from '@/lib/types';
 
@@ -21,38 +23,34 @@ type SharedPrediction = {
 // admin client, so owner-only RLS is untouched. Only a single settled pick is ever
 // exposed — never the user's other predictions, email, or user_id (beyond the
 // internal display-name lookup). Mirrors the fan-profile share loop at /p/[token].
-async function getSharedPrediction(token: string): Promise<SharedPrediction | null> {
+// Wrapped in cache() so generateMetadata and the page share one lookup per request.
+// One query: the pick with its match and the fan's display name embedded.
+const getSharedPrediction = cache(async (token: string): Promise<SharedPrediction | null> => {
   const supabase = createAdminClient();
-  const { data: prediction } = await supabase
+  const { data } = await supabase
     .from('predictions')
-    .select('user_id, match_id, predicted_home_score, predicted_away_score, predicted_winner_team_id, prediction_style, points_awarded, ai_debrief')
+    .select(
+      'predicted_home_score, predicted_away_score, predicted_winner_team_id, prediction_style, points_awarded, ai_debrief, ' +
+        `match:matches(${MATCH_WITH_TEAMS_SELECT}), user:users(display_name)`,
+    )
     .eq('share_token', token)
     .maybeSingle();
 
-  if (!prediction) return null;
-
-  const { data: match } = await supabase
-    .from('matches_with_teams')
-    .select('*')
-    .eq('id', prediction.match_id)
-    .maybeSingle();
+  const row = data as
+    | (SharedPrediction['prediction'] & { match: MatchWithTeams | null; user: { display_name: string | null } | null })
+    | null;
 
   // Only settled picks are shareable — there's nothing to brag about until the
   // final whistle, and the card depends on the actual scoreline.
-  if (!match || (match as MatchWithTeams).status !== 'final') return null;
+  if (!row || !row.match || row.match.status !== 'final') return null;
 
-  const { data: userRow } = await supabase
-    .from('users')
-    .select('display_name')
-    .eq('id', prediction.user_id)
-    .maybeSingle();
-
+  const { match, user, ...prediction } = row;
   return {
     prediction,
-    match: match as MatchWithTeams,
-    displayName: userRow?.display_name?.trim() || 'A FanBrain fan',
+    match,
+    displayName: user?.display_name?.trim() || 'A FanBrain fan',
   };
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;

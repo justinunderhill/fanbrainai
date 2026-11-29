@@ -4,7 +4,10 @@ import { useEffect, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { RefreshCw } from 'lucide-react';
 
-const REFRESH_INTERVAL = 60_000;
+// Results only change when the fixture sync runs (every 30 minutes), so a
+// refresh every few minutes keeps an open tab current without re-rendering the
+// page every minute.
+const REFRESH_INTERVAL = 5 * 60_000;
 
 /** Re-fetch server-rendered results while viewing match-related pages. */
 export function MatchUpdates() {

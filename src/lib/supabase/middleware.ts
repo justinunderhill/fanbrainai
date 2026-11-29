@@ -23,9 +23,11 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: do not run logic between createServerClient and getUser().
-  // getUser() revalidates the token and triggers the cookie refresh above.
-  await supabase.auth.getUser();
+  // IMPORTANT: do not run logic between createServerClient and getClaims().
+  // getClaims() refreshes an expired session (triggering the cookie write
+  // above) and verifies the JWT, locally when the project uses asymmetric
+  // signing keys, so it avoids getUser()'s Auth-server round trip per request.
+  await supabase.auth.getClaims();
 
   return response;
 }

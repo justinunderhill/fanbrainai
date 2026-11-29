@@ -6,188 +6,133 @@ import { ResultsRecap, type RecapItem } from '@/components/ResultsRecap';
 import { SetupNotice } from '@/components/SetupNotice';
 import { ShareButtons } from '@/components/ShareButtons';
 import { TeamBadge } from '@/components/TeamBadge';
-import { buildNextAction } from '@/lib/next-action';
-import { computeStandings, getStandings } from '@/lib/standings';
+import {
+  getLeaderboard,
+  getLiveMatches,
+  getScheduledMatches,
+  getTopOfTheLog,
+  getUpcomingCompetitionKickoff,
+  type TopOfTheLog,
+} from '@/lib/data/public';
+import { buildNextAction, fetchNextUnpredictedMatch, type NextAction } from '@/lib/next-action';
+import { currentStreak } from '@/lib/scoring';
+import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
+import { fetchAllPages, MATCH_WITH_TEAMS_SELECT } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/supabase/server';
-import type { Competition, MatchWithTeams, Prediction } from '@/lib/types';
+import type { MatchStatus, MatchWithTeams, Prediction } from '@/lib/types';
 
-type TopOfTheLog = { competition: Competition; leader: Awaited<ReturnType<typeof getStandings>>[number] | null };
-
-// Quick "who's top" glance per active competition, so a fan doesn't have to
-// open the full /table page just to check the league leader.
-async function getTopOfTheLog(): Promise<TopOfTheLog[]> {
-  const supabase = await createClient();
-  const [competitionsResult, matchesResult] = await Promise.all([
-    supabase.from('competitions').select('id, code, name, season, is_active').eq('is_active', true).order('name'),
-    supabase.from('matches_with_teams').select('*'),
-  ]);
-  const competitions = (competitionsResult.data ?? []) as Competition[];
-  const matches = (matchesResult.data ?? []) as MatchWithTeams[];
-
-  return competitions.map((competition) => {
-    const rows = computeStandings(matches.filter((m) => m.competition_id === competition.id));
-    return { competition, leader: rows[0] ?? null };
-  });
-}
+const UPCOMING_SHOWN = 6;
+// The recap only ever shows picks the fan hasn't seen yet, which are always the
+// most recent ones; older settled picks don't need to be sent to the browser.
+const RECAP_LIMIT = 30;
 
 type NextTournament = { competitionName: string; daysUntil: number };
 
 /**
- * "Days until X kicks off" for the home page — targets whichever active
- * competition hasn't played a single match yet (no live/final rows), picking
- * the one with the soonest scheduled kickoff. Purely derived from synced
- * fixtures, so it needs no manually-maintained date: it naturally points at
- * Champions League once its 2026-27 fixtures publish (see [[multi-sport-expansion]]),
- * and disappears on its own the moment that competition's first match kicks off.
- * Days computed here (server fetch), not in the component body — Date.now() is
+ * "Days until X kicks off": calendar-day diff (UTC midnight to UTC midnight),
+ * not a raw duration ceil, so a same-day evening kickoff doesn't read a day
+ * ahead. Computed here rather than in the component body, since Date.now() is
  * an impure call the React Compiler forbids during render.
  */
 async function getNextTournamentCountdown(): Promise<NextTournament | null> {
-  const supabase = await createClient();
-  // Single round-trip: join matches -> competitions and filter on the
-  // embedded resource, instead of fetching competitions then matches separately.
-  const { data } = await supabase
-    .from('matches')
-    .select('status, kickoff_time, competitions!inner(name, is_active)')
-    .eq('competitions.is_active', true);
-  const matches = (data ?? []) as unknown as { status: string; kickoff_time: string; competitions: { name: string } }[];
-  if (matches.length === 0) return null;
-
-  const byCompetition = new Map<string, { status: string; kickoff_time: string }[]>();
-  for (const m of matches) {
-    const list = byCompetition.get(m.competitions.name) ?? [];
-    list.push(m);
-    byCompetition.set(m.competitions.name, list);
-  }
-
-  let best: { competitionName: string; kickoffTime: string } | null = null;
-  for (const [competitionName, compMatches] of byCompetition) {
-    if (compMatches.some((m) => m.status === 'final' || m.status === 'live')) continue;
-    const scheduled = compMatches.filter((m) => m.status === 'scheduled');
-    if (scheduled.length === 0) continue;
-    const earliest = scheduled.reduce((a, b) => (new Date(a.kickoff_time) < new Date(b.kickoff_time) ? a : b));
-    if (!best || new Date(earliest.kickoff_time) < new Date(best.kickoffTime)) {
-      best = { competitionName, kickoffTime: earliest.kickoff_time };
-    }
-  }
-  if (!best) return null;
-
-  // Calendar-day diff (UTC midnight to UTC midnight), not a raw duration ceil —
-  // otherwise a same-day kickoff time (e.g. 19:00 UTC) rounds up an extra day
-  // for most of the day, making the countdown look "stuck" a day ahead.
-  const kickoffDate = new Date(best.kickoffTime);
+  const next = await getUpcomingCompetitionKickoff();
+  if (!next) return null;
+  const kickoffDate = new Date(next.kickoffTime);
   const kickoffMidnight = Date.UTC(kickoffDate.getUTCFullYear(), kickoffDate.getUTCMonth(), kickoffDate.getUTCDate());
   const nowDate = new Date();
   const todayMidnight = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
   const daysUntil = Math.round((kickoffMidnight - todayMidnight) / 86_400_000);
-  return daysUntil > 0 ? { competitionName: best.competitionName, daysUntil } : null;
+  return daysUntil > 0 ? { competitionName: next.competitionName, daysUntil } : null;
 }
 
-type HomeData = {
-  matches: MatchWithTeams[];
-  liveMatches: MatchWithTeams[];
-  fanPredictions: { signedIn: boolean; predictions: Pick<Prediction, 'match_id'>[] };
-  recap: { settled: RecapItem[]; rank: number | null } | null;
+type PickSummary = {
+  id: string;
+  points_awarded: number;
+  match: { status: MatchStatus; kickoff_time: string };
 };
 
-async function getHomeData(): Promise<HomeData> {
+type FanData = {
+  nextAction: NextAction;
+  recap: { settled: RecapItem[]; rank: number | null; streak: { current: number; best: number } } | null;
+};
+
+async function getFanData(): Promise<FanData> {
   const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
 
-  // Scheduled matches drive "Next up" and the upcoming grid. Live games stay in
-  // their own strip so they don't get mixed into "what to predict next".
-  const [scheduledResult, liveResult, authResult] = await Promise.all([
-    supabase
-      .from('matches_with_teams')
-      .select('*')
-      .eq('status', 'scheduled')
-      .order('kickoff_time', { ascending: true }),
-    supabase
-      .from('matches_with_teams')
-      .select('*')
-      .eq('status', 'live')
-      .order('kickoff_time', { ascending: true }),
-    supabase.auth.getUser(),
-  ]);
-
-  const matches = (scheduledResult.data ?? []) as MatchWithTeams[];
-  const liveMatches = (liveResult.data ?? []) as MatchWithTeams[];
-  const user = authResult.data.user;
-
-  if (!user) {
+  if (!userId) {
     return {
-      matches,
-      liveMatches,
-      fanPredictions: { signedIn: false, predictions: [] },
+      nextAction: buildNextAction({ signedIn: false, predictionCount: 0, pendingCount: 0, nextMatch: null }),
       recap: null,
     };
   }
 
-  const { data: predictionData } = await supabase.from('predictions').select('*').eq('user_id', user.id);
-  const predictions = (predictionData ?? []) as Prediction[];
-  if (predictions.length === 0) {
-    return {
-      matches,
-      liveMatches,
-      fanPredictions: { signedIn: true, predictions: [] },
-      recap: { settled: [], rank: null },
-    };
-  }
-
-  const [matchResult, standingsResult] = await Promise.all([
-    supabase
-      .from('matches_with_teams')
-      .select('*')
-      .in('id', predictions.map((p) => p.match_id)),
-    // Rank uses the same default scope as /leaderboard: active competitions only.
-    supabase
-      .rpc('leaderboard', { p_competition_id: null })
-      .select('user_id, total_points')
-      .order('total_points', { ascending: false }),
+  // One light query covers counts, pending results and the streak; full rows
+  // are only fetched for the handful of recent settled picks the recap shows.
+  const [picks, nextMatch] = await Promise.all([
+    fetchAllPages<PickSummary>((from, to) =>
+      supabase
+        .from('predictions')
+        .select('id, points_awarded, match:matches!inner(status, kickoff_time)')
+        .eq('user_id', userId)
+        .order('id')
+        .range(from, to)
+        .overrideTypes<PickSummary[], { merge: false }>(),
+    ).catch((error) => {
+      console.error('home picks failed', error);
+      return [] as PickSummary[];
+    }),
+    fetchNextUnpredictedMatch(supabase),
   ]);
 
-  const matchData = matchResult.data;
-  const matchesById = new Map(((matchData ?? []) as MatchWithTeams[]).map((m) => [m.id, m]));
+  const pendingCount = picks.filter((p) => p.match.status !== 'final').length;
+  const nextAction = buildNextAction({ signedIn: true, predictionCount: picks.length, pendingCount, nextMatch });
+  if (picks.length === 0) {
+    return { nextAction, recap: { settled: [], rank: null, streak: { current: 0, best: 0 } } };
+  }
 
-  const settled = predictions
-    .map((prediction) => ({ prediction, match: matchesById.get(prediction.match_id) }))
-    .filter((r): r is RecapItem => Boolean(r.match) && r.match!.status === 'final')
+  const settledPicks = picks
+    .filter((p) => p.match.status === 'final')
+    .sort((a, b) => new Date(b.match.kickoff_time).getTime() - new Date(a.match.kickoff_time).getTime());
+  const streak = currentStreak(settledPicks.map((p) => ({ prediction: p, match: p.match })));
+  const recentIds = settledPicks.slice(0, RECAP_LIMIT).map((p) => p.id);
+
+  const [recentResult, standings] = await Promise.all([
+    recentIds.length
+      ? supabase.from('predictions').select(`*, match:matches(${MATCH_WITH_TEAMS_SELECT})`).in('id', recentIds)
+      : Promise.resolve({ data: [] }),
+    // Rank uses the same default scope as /leaderboard: active competitions only.
+    getLeaderboard(null),
+  ]);
+
+  const settled = ((recentResult.data ?? []) as (Prediction & { match: MatchWithTeams | null })[])
+    .filter((row) => row.match)
+    .map(({ match, ...prediction }) => ({ prediction: prediction as Prediction, match: match! }))
     .sort((a, b) => new Date(b.match.kickoff_time).getTime() - new Date(a.match.kickoff_time).getTime());
 
-  const standings = (standingsResult.data ?? []) as { user_id: string }[];
-  const index = standings.findIndex((row) => row.user_id === user.id);
-
-  return {
-    matches,
-    liveMatches,
-    fanPredictions: {
-      signedIn: true,
-      predictions: predictions.map(({ match_id }) => ({ match_id })),
-    },
-    recap: { settled, rank: index >= 0 ? index + 1 : null },
-  };
+  const index = standings.findIndex((row) => row.user_id === userId);
+  return { nextAction, recap: { settled, rank: index >= 0 ? index + 1 : null, streak } };
 }
 
 export default async function Home() {
   const supabaseConfigured = hasSupabasePublicEnv();
-  const [homeData, topOfTheLog, nextTournament] = await Promise.all([
-    supabaseConfigured ? getHomeData() : Promise.resolve(null),
-    supabaseConfigured ? getTopOfTheLog() : Promise.resolve([]),
-    supabaseConfigured ? getNextTournamentCountdown() : Promise.resolve(null),
-  ]);
-  const matches = homeData?.matches ?? [];
-  const liveMatches = homeData?.liveMatches ?? [];
-  const displayedMatches = matches.slice(0, 6);
+  const [displayedMatches, liveMatches, topOfTheLog, nextTournament, fanData] = supabaseConfigured
+    ? await Promise.all([
+        getScheduledMatches(UPCOMING_SHOWN),
+        getLiveMatches(),
+        getTopOfTheLog(),
+        getNextTournamentCountdown(),
+        getFanData(),
+      ])
+    : [[], [], [] as TopOfTheLog[], null, null];
   const featuredMatch = displayedMatches[0];
-  const recap = homeData?.recap ?? null;
-  const fanPredictions = homeData?.fanPredictions ?? null;
-  const nextAction = fanPredictions
-    ? buildNextAction({ signedIn: fanPredictions.signedIn, matches, predictions: fanPredictions.predictions })
-    : null;
+  const recap = fanData?.recap ?? null;
+  const nextAction = fanData?.nextAction ?? null;
 
   return (
     <div className="space-y-10">
-      {recap && recap.settled.length > 0 && <ResultsRecap settled={recap.settled} rank={recap.rank} />}
+      {recap && recap.settled.length > 0 && <ResultsRecap settled={recap.settled} rank={recap.rank} streak={recap.streak} />}
       <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8 md:p-12">
         <div className="pitch-lines pointer-events-none absolute inset-0 opacity-60" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-emerald-400/18 to-transparent" />
@@ -244,7 +189,7 @@ export default async function Home() {
 
       {nextAction && <NextActionCard action={nextAction} />}
 
-      {topOfTheLog.some((t) => t.leader) && (
+      {topOfTheLog.length > 0 && (
         <section>
           <div className="mb-5 flex items-end justify-between">
             <div>
@@ -254,9 +199,7 @@ export default async function Home() {
             <Link href="/table" className="text-sm font-bold text-emerald-300">Full table</Link>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            {topOfTheLog
-              .filter((t) => t.leader)
-              .map(({ competition, leader }) => (
+            {topOfTheLog.map(({ competition, leader }) => (
                 <Link
                   key={competition.id}
                   href={`/table?competition=${competition.code}`}
@@ -268,12 +211,12 @@ export default async function Home() {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold uppercase tracking-wide text-gray-400">{competition.name}</p>
                     <div className="mt-1 flex items-center gap-2">
-                      <TeamBadge team={leader!.team} size="sm" />
-                      <span className="truncate font-black text-white">{leader!.team.name}</span>
+                      <TeamBadge team={leader.team} size="sm" />
+                      <span className="truncate font-black text-white">{leader.team.name}</span>
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-xl font-black tabular-nums text-emerald-300">{leader!.points}</p>
+                    <p className="text-xl font-black tabular-nums text-emerald-300">{leader.points}</p>
                     <p className="text-xs text-gray-400">pts</p>
                   </div>
                 </Link>

@@ -1,4 +1,5 @@
-import type { MatchWithTeams, Prediction } from '@/lib/types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { MatchWithTeams } from '@/lib/types';
 
 export type NextActionKind = 'signed-out' | 'no-picks' | 'under-5-picks' | 'pending-results' | 'all-settled';
 
@@ -18,8 +19,6 @@ export type NextAction = {
   };
 };
 
-type PredictionLite = Pick<Prediction, 'match_id'>;
-
 export function nextPredictableMatch(
   matches: MatchWithTeams[],
   predictedMatchIds: Iterable<string> = [],
@@ -36,21 +35,42 @@ export function nextPredictableMatch(
     .sort((a, b) => new Date(a.kickoff_time).getTime() - new Date(b.kickoff_time).getTime())[0] ?? null;
 }
 
+/**
+ * Soonest scheduled match the signed-in user hasn't predicted (any match when
+ * signed out), via the next_unpredicted_match() RPC so callers don't have to
+ * fetch every scheduled match. Must be called with the request's cookie
+ * client: the RPC reads auth.uid().
+ */
+export async function fetchNextUnpredictedMatch(
+  supabase: SupabaseClient,
+  excludeMatchId?: string,
+): Promise<MatchWithTeams | null> {
+  const { data, error } = await supabase.rpc('next_unpredicted_match', {
+    p_exclude_match_id: excludeMatchId ?? null,
+  });
+  if (error) {
+    console.error('next_unpredicted_match failed', error.message);
+    return null;
+  }
+  return ((data ?? []) as MatchWithTeams[])[0] ?? null;
+}
+
 export function buildNextAction({
   signedIn,
-  matches,
-  predictions,
+  predictionCount,
+  pendingCount,
+  nextMatch,
   hasProfile = false,
-  now = Date.now(),
 }: {
   signedIn: boolean;
-  matches: MatchWithTeams[];
-  predictions: PredictionLite[];
+  /** How many predictions the user has made in total. */
+  predictionCount: number;
+  /** How many of those are on matches that aren't final yet. */
+  pendingCount: number;
+  /** Soonest match the user can still predict, if any. */
+  nextMatch: MatchWithTeams | null;
   hasProfile?: boolean;
-  now?: number;
 }): NextAction {
-  const predictedIds = predictions.map((prediction) => prediction.match_id);
-  const nextMatch = nextPredictableMatch(matches, predictedIds, now);
   const nextMatchHref = nextMatch ? `/matches/${nextMatch.id}` : '/matches';
   const nextMatchTitle = nextMatch
     ? `${nextMatch.home_team.name} vs ${nextMatch.away_team.name}`
@@ -69,7 +89,7 @@ export function buildNextAction({
     };
   }
 
-  if (predictions.length === 0) {
+  if (predictionCount === 0) {
     return {
       kind: 'no-picks',
       eyebrow: 'Start here',
@@ -82,8 +102,8 @@ export function buildNextAction({
     };
   }
 
-  if (!hasProfile && predictions.length < 5) {
-    const remaining = 5 - predictions.length;
+  if (!hasProfile && predictionCount < 5) {
+    const remaining = 5 - predictionCount;
     return {
       kind: 'under-5-picks',
       eyebrow: 'Profile progress',
@@ -96,18 +116,12 @@ export function buildNextAction({
       secondaryHref: '/profile',
       secondaryLabel: 'View profile',
       progress: {
-        value: predictions.length,
+        value: predictionCount,
         max: 5,
-        label: `${predictions.length}/5 predictions`,
+        label: `${predictionCount}/5 predictions`,
       },
     };
   }
-
-  const matchesById = new Map(matches.map((match) => [match.id, match]));
-  const pendingCount = predictions.filter((prediction) => {
-    const match = matchesById.get(prediction.match_id);
-    return match && match.status !== 'final';
-  }).length;
 
   if (pendingCount > 0) {
     return {

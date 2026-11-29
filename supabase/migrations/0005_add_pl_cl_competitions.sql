@@ -7,8 +7,7 @@
 -- for WC2026 in 0004: the year a season starts (English football/UEFA
 -- seasons run Aug-May, so '2026' means the 2026-27 season).
 --
--- DRAFT: not yet applied to production. Apply via the Supabase SQL editor
--- the same way 0004 was applied.
+-- Applied to production (via the Supabase SQL editor, like 0004).
 
 insert into public.competitions (code, name, season, provider, provider_code, is_active)
 values

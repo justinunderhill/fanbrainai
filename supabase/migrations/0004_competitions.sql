@@ -4,8 +4,7 @@
 -- backfilled into a WC2026 competitions row, nothing is deleted or renamed.
 -- See docs/architecture/DATA_MODEL.md for the full design rationale.
 --
--- DRAFT: not yet applied to production. Apply via the Supabase SQL editor,
--- the same way 0001-0003 were applied, when starting the football expansion.
+-- Applied to production (via the Supabase SQL editor, like 0001-0003).
 
 create table if not exists public.competitions (
   id uuid primary key default gen_random_uuid(),

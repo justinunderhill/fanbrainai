@@ -103,7 +103,12 @@ type RawMatch = {
   matchday?: number | null;
   homeTeam: { id: number | null };
   awayTeam: { id: number | null };
-  score: { winner: string | null; fullTime: { home: number | null; away: number | null } };
+  score: {
+    winner: string | null;
+    duration?: string;
+    fullTime: { home: number | null; away: number | null };
+    penalties?: { home: number | null; away: number | null } | null;
+  };
 };
 
 export type TeamRow = {
@@ -193,8 +198,13 @@ export async function buildUpserts(token: string, competition: CompetitionRef): 
     if (!m.homeTeam.id || !m.awayTeam.id) continue;
 
     const status = mapStatus(m.status);
-    const home = m.score.fullTime.home;
-    const away = m.score.fullTime.away;
+    // football-data's fullTime includes shootout goals (a 1-1 decided 3-4 on
+    // penalties comes through as 4-5). Store the score after extra time; the
+    // shootout result lives in winner_team_id, which is what scoring uses to
+    // credit a correct "to advance on penalties" call.
+    const shootout = m.score.duration === 'PENALTY_SHOOTOUT' ? m.score.penalties : null;
+    const home = m.score.fullTime.home == null ? null : m.score.fullTime.home - (shootout?.home ?? 0);
+    const away = m.score.fullTime.away == null ? null : m.score.fullTime.away - (shootout?.away ?? 0);
     let winnerId: string | null = null;
     if (m.score.winner === 'HOME_TEAM') winnerId = teamUuid(m.homeTeam.id);
     else if (m.score.winner === 'AWAY_TEAM') winnerId = teamUuid(m.awayTeam.id);

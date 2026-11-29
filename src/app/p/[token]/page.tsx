@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { BrainCircuit, ShieldCheck } from 'lucide-react';
 import { FanProfileTraits } from '@/components/FanProfileTraits';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fanTypePhrase } from '@/lib/utils';
 
 type SharedProfile = {
-  user_id: string;
   personality_type: string;
   logic_score: number;
   chaos_score: number;
@@ -19,24 +19,22 @@ type SharedProfile = {
 // Public, unlisted page. The token is an unguessable UUID read via the service-role
 // admin client, so owner-only RLS is untouched. Only the fields below are ever exposed —
 // never predictions, email, or user_id (beyond the internal display-name lookup).
-async function getSharedProfile(token: string): Promise<{ profile: SharedProfile; displayName: string } | null> {
+// Wrapped in cache() so generateMetadata and the page share one lookup per request;
+// the display name comes along as an embed instead of a second query.
+const getSharedProfile = cache(async (token: string): Promise<{ profile: SharedProfile; displayName: string } | null> => {
   const supabase = createAdminClient();
-  const { data: profile } = await supabase
+  const { data } = await supabase
     .from('fan_profiles')
-    .select('user_id, personality_type, logic_score, chaos_score, loyalty_score, risk_score, summary')
+    .select('personality_type, logic_score, chaos_score, loyalty_score, risk_score, summary, user:users(display_name)')
     .eq('share_token', token)
     .maybeSingle();
 
-  if (!profile) return null;
+  const row = data as (SharedProfile & { user: { display_name: string | null } | null }) | null;
+  if (!row) return null;
 
-  const { data: userRow } = await supabase
-    .from('users')
-    .select('display_name')
-    .eq('id', profile.user_id)
-    .maybeSingle();
-
-  return { profile, displayName: userRow?.display_name?.trim() || 'A FanBrain fan' };
-}
+  const { user, ...profile } = row;
+  return { profile, displayName: user?.display_name?.trim() || 'A FanBrain fan' };
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;

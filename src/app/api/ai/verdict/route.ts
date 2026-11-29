@@ -6,6 +6,12 @@ import { createClient } from '@/lib/supabase/server';
 import { rateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
 import type { MatchWithTeams, PredictionStyle } from '@/lib/types';
 
+/**
+ * Judges the caller's saved prediction for a match and stores the verdict on
+ * it. The verdict is built from the pick as saved in the database (not from the
+ * request body), and written server-side, so the stored "AI verdict" is always
+ * the model's output for the pick it describes.
+ */
 export async function POST(request: Request) {
   try {
     const authClient = await createClient();
@@ -15,26 +21,33 @@ export async function POST(request: Request) {
     const limit = rateLimit(`ai:verdict:${auth.user.id}`, { limit: 15, windowMs: 60_000 });
     if (!limit.success) return tooManyRequestsResponse(limit.retryAfterSeconds);
 
-    const body = await request.json() as {
-      matchId: string;
-      homeScore: number;
-      awayScore: number;
-      predictionStyle: PredictionStyle;
-      reason?: string;
-    };
+    const body = await request.json() as { matchId?: string };
+    if (!body.matchId) return NextResponse.json({ error: 'matchId is required.' }, { status: 400 });
 
     const supabase = createAdminClient();
-    const { data: match, error } = await supabase.from('matches_with_teams').select('*').eq('id', body.matchId).single();
-    if (error || !match) return NextResponse.json({ error: 'Match not found.' }, { status: 404 });
+    const [predictionResult, matchResult] = await Promise.all([
+      supabase
+        .from('predictions')
+        .select('id, predicted_home_score, predicted_away_score, prediction_style, user_reason')
+        .eq('match_id', body.matchId)
+        .eq('user_id', auth.user.id)
+        .maybeSingle(),
+      supabase.from('matches_with_teams').select('*').eq('id', body.matchId).maybeSingle(),
+    ]);
+    const prediction = predictionResult.data;
+    if (!prediction) return NextResponse.json({ error: 'Save your prediction first.' }, { status: 404 });
+    if (!matchResult.data) return NextResponse.json({ error: 'Match not found.' }, { status: 404 });
 
-    const prompt = buildVerdictPrompt({
-      match: match as MatchWithTeams,
-      predictedHomeScore: body.homeScore,
-      predictedAwayScore: body.awayScore,
-      predictionStyle: body.predictionStyle,
-      userReason: body.reason,
-    });
-    const text = await generateText(prompt);
+    const text = await generateText(buildVerdictPrompt({
+      match: matchResult.data as MatchWithTeams,
+      predictedHomeScore: prediction.predicted_home_score,
+      predictedAwayScore: prediction.predicted_away_score,
+      predictionStyle: prediction.prediction_style as PredictionStyle,
+      userReason: prediction.user_reason,
+    }));
+
+    const { error: saveError } = await supabase.from('predictions').update({ ai_verdict: text }).eq('id', prediction.id);
+    if (saveError) console.error('saving ai_verdict failed', saveError.message);
 
     return NextResponse.json({ text });
   } catch (error) {

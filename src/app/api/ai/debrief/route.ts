@@ -4,7 +4,6 @@ import { generateText } from '@/lib/ai/openai';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { rateLimit, tooManyRequestsResponse } from '@/lib/rate-limit';
-import { scorePrediction } from '@/lib/scoring';
 import type { MatchWithTeams } from '@/lib/types';
 
 export async function POST(request: Request) {
@@ -31,12 +30,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Match is not final yet.' }, { status: 400 });
     }
 
-    const points = scorePrediction({
-      predictedHomeScore: prediction.predicted_home_score,
-      predictedAwayScore: prediction.predicted_away_score,
-      actualHomeScore: typedMatch.home_score,
-      actualAwayScore: typedMatch.away_score,
-    });
+    // Points are settled by the fixture sync (deterministic scoring, including
+    // penalty-shootout advance picks). The AI route only reads them; it never
+    // awards or rewrites points.
+    const points = prediction.points_awarded as number;
 
     const text = await generateText(buildDebriefPrompt({
       match: typedMatch,
@@ -45,7 +42,7 @@ export async function POST(request: Request) {
       points,
     }));
 
-    await supabase.from('predictions').update({ ai_debrief: text, points_awarded: points }).eq('id', prediction.id);
+    await supabase.from('predictions').update({ ai_debrief: text }).eq('id', prediction.id);
 
     return NextResponse.json({ text, points });
   } catch (error) {

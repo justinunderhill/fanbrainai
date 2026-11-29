@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Flame, Loader2, Minus, Sparkles, Trophy, X } from 'lucide-react';
 import { TeamBadge } from '@/components/TeamBadge';
 import { SharePredictionButton } from '@/components/SharePredictionButton';
-import { currentStreak, pointsBadge } from '@/lib/scoring';
+import { pointsBadge } from '@/lib/scoring';
 import { advancingTeam } from '@/lib/utils';
 import { getServerSnapshot, getSnapshot, persist, subscribe } from '@/lib/recap-store';
 import type { MatchWithTeams, Prediction } from '@/lib/types';
@@ -15,7 +15,19 @@ export type RecapItem = { prediction: Prediction; match: MatchWithTeams };
 
 type DebriefState = { text: string | null; loading: boolean; failed: boolean };
 
-export function ResultsRecap({ settled, rank }: { settled: RecapItem[]; rank: number | null }) {
+/**
+ * `settled` is the fan's most recent settled picks (the server caps the list),
+ * and `streak` is computed server-side over their full settled history.
+ */
+export function ResultsRecap({
+  settled,
+  rank,
+  streak,
+}: {
+  settled: RecapItem[];
+  rank: number | null;
+  streak: { current: number; best: number };
+}) {
   const router = useRouter();
   const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [dismissed, setDismissed] = useState(false);
@@ -68,7 +80,7 @@ export function ResultsRecap({ settled, rank }: { settled: RecapItem[]; rank: nu
           setFetched((d) => ({ ...d, [prediction.id]: { text: null, loading: false, failed: true } }));
         }
       }
-      // Re-sync server components (My Picks, leaderboard) now that debriefs/points persisted.
+      // Re-sync server components (My Picks) now that debriefs persisted.
       if (generated && !cancelled) router.refresh();
     }
 
@@ -80,7 +92,6 @@ export function ResultsRecap({ settled, rank }: { settled: RecapItem[]; rank: nu
 
   const pointsBanked = useMemo(() => newly.reduce((sum, s) => sum + s.prediction.points_awarded, 0), [newly]);
   const hasExact = useMemo(() => newly.some((s) => s.prediction.points_awarded >= 5), [newly]);
-  const streak = useMemo(() => currentStreak(settled), [settled]);
   const rankDelta = rank != null && stored.lastRank != null ? stored.lastRank - rank : null;
 
   if (dismissed || newly.length === 0) return null;

@@ -21,19 +21,25 @@ const TRAITS = [
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const supabase = createAdminClient();
-  const { data: profile } = await supabase
+  const { data } = await supabase
     .from('fan_profiles')
-    .select('user_id, personality_type, logic_score, chaos_score, loyalty_score, risk_score')
+    .select('personality_type, logic_score, chaos_score, loyalty_score, risk_score, user:users(display_name)')
     .eq('share_token', token)
     .maybeSingle();
+  const profile = data as
+    | {
+        personality_type: string;
+        logic_score: number;
+        chaos_score: number;
+        loyalty_score: number;
+        risk_score: number;
+        user: { display_name: string | null } | null;
+      }
+    | null;
 
   // Branded fallback when the token doesn't resolve, so the link still unfurls cleanly.
   const personalityType = profile?.personality_type ?? 'football fan';
-  let displayName = 'A FanBrain fan';
-  if (profile) {
-    const { data: userRow } = await supabase.from('users').select('display_name').eq('id', profile.user_id).maybeSingle();
-    displayName = userRow?.display_name?.trim() || displayName;
-  }
+  const displayName = profile?.user?.display_name?.trim() || 'A FanBrain fan';
 
   return new ImageResponse(
     (
