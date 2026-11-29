@@ -1,14 +1,13 @@
 name: Sync fixtures & settle points
 
-# Polls the production sync-fixtures endpoint every 30 min year-round so results
-# across domestic leagues and continental competitions settle promptly. The
-# Vercel Hobby plan caps crons at once/day, hence this free GitHub Actions
-# schedule. No app secrets beyond CRON_SECRET (a repo Actions secret, same value
+# Manual trigger for the production sync-fixtures endpoint (Actions -> Run
+# workflow). The every-30-minutes schedule now runs from Supabase pg_cron
+# (supabase/migrations/0012_sync_fixtures_cron.sql): GitHub's scheduled runs
+# fired only every 6-10 hours. Vercel's daily cron (vercel.json) remains a
+# fallback. No app secrets beyond CRON_SECRET (a repo Actions secret, same value
 # as the Vercel env var). The route is idempotent — safe to re-run.
 
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 jobs:

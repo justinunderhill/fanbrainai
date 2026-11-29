@@ -163,5 +163,12 @@ Code:
 | Stale `schema.sql` / seed | Full current-state schema; seed creates a `SEED` competition |
 | Duplicated code | `rankTone`, VAPID setup/send loop, competitions query shared |
 
-Still manual: turn on leaked-password protection in Supabase Auth settings.
+Found after the review: the GitHub Actions `*/30` schedule actually fired every
+6–10 hours, so results, points and notifications lagged by hours and most kickoff
+reminders never went out. Fixed with `0012_sync_fixtures_cron` (Supabase pg_cron +
+pg_net, secret in Vault); the GitHub workflow is now manual-only, and Vercel's daily
+cron stays as a fallback.
+
+Leaked-password protection needs the Supabase Pro plan; password length and
+character rules are set instead.
 `leaderboard()` and `league_by_invite()` remain callable by `anon` on purpose.

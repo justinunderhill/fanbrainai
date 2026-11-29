@@ -48,6 +48,7 @@ OPENAI_API_KEY=
 2. Open SQL Editor.
 3. Run `supabase/schema.sql` (the full current schema; `supabase/migrations/` is the change history for existing databases).
 4. Run `supabase/seed.sql` (optional sample fixtures).
+   For the 30-minute fixture sync, store `CRON_SECRET` in Vault and run `supabase/migrations/0012_sync_fixtures_cron.sql` (instructions in the file).
 5. Enable email magic links in Supabase Auth.
 6. Enable email/password sign-ins in Supabase Auth for local testing.
 7. Add these redirect URLs in Supabase Auth settings:

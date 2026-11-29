@@ -3,6 +3,9 @@
 -- Use this to create a fresh database in one go (Supabase SQL Editor), then run
 -- supabase/seed.sql for sample fixtures. Existing databases change only through
 -- the additive files in supabase/migrations/ — keep this file in sync with them.
+--
+-- Not included: the every-30-minutes fixture sync schedule. That's operational
+-- setup (pg_cron + a Vault secret) in migrations/0012_sync_fixtures_cron.sql.
 
 create extension if not exists "pgcrypto";
 
