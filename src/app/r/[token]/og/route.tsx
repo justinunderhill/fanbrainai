@@ -44,11 +44,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const finalScore = settled ? `${match!.home_score ?? 0} – ${match!.away_score ?? 0}` : '';
   const called = settled ? `${prediction!.predicted_home_score} – ${prediction!.predicted_away_score}` : '';
   const badge = settled ? pointsBadge(prediction!.points_awarded) : null;
-  const badgeColor = badge?.label.startsWith('+5')
-    ? '#34d399'
-    : badge?.label.startsWith('+3')
-      ? '#fbbf24'
-      : '#94a3b8';
+  const badgeColor =
+    badge?.tone === 'exact'
+      ? '#34d399'
+      : badge?.tone === 'result'
+        ? '#fbbf24'
+        : badge?.tone === 'partial'
+          ? '#7dd3fc'
+          : '#94a3b8';
 
   return new ImageResponse(
     (

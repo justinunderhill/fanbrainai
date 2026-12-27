@@ -1,7 +1,24 @@
 import { getOutcome } from '@/lib/utils';
 import type { MatchWithTeams, Prediction } from '@/lib/types';
 
+/**
+ * Gentler scoring (5/4/3/1) applies to matches kicking off from this instant:
+ * Monday 28 December 2026, 00:00 SAST. Earlier matches keep the classic 5/3/0
+ * rules. The settle job re-scores every final prediction on each run, so tying
+ * the rules to kickoff (not to when settlement runs) is what keeps past points,
+ * including the World Cup tables, exactly as they were.
+ */
+export const GENTLE_SCORING_FROM = '2026-12-27T22:00:00Z';
+
+export type ScoringRules = 'classic' | 'gentle';
+
+export function scoringRulesFor(kickoffTime: string): ScoringRules {
+  return new Date(kickoffTime).getTime() >= Date.parse(GENTLE_SCORING_FROM) ? 'gentle' : 'classic';
+}
+
 export type ScoreInput = {
+  /** Match kickoff (ISO), which picks the scoring rules. */
+  kickoffTime: string;
   predictedHomeScore: number;
   predictedAwayScore: number;
   actualHomeScore: number;
@@ -46,20 +63,46 @@ export function scorePrediction(input: ScoreInput) {
     input.predictedAwayScore === input.actualAwayScore;
 
   if (exactScore) return 5;
-  if (predictedOutcome === actualOutcome) return 3;
+
+  if (scoringRulesFor(input.kickoffTime) === 'classic') {
+    return predictedOutcome === actualOutcome ? 3 : 0;
+  }
+
+  // Gentle rules: the right result earns 4 if the winning margin also matches
+  // (any non-exact correct draw has a margin of 0, so it earns 4 too), else 3.
+  // A wrong result still earns 1 for getting either team's goals right.
+  if (predictedOutcome === actualOutcome) {
+    const sameMargin =
+      input.predictedHomeScore - input.predictedAwayScore === input.actualHomeScore - input.actualAwayScore;
+    return sameMargin ? 4 : 3;
+  }
+  if (input.predictedHomeScore === input.actualHomeScore || input.predictedAwayScore === input.actualAwayScore) {
+    return 1;
+  }
   return 0;
 }
 
-/** Visual treatment for a settled prediction's points. Shared by My Picks + the results recap. */
+/**
+ * Visual treatment for a settled prediction's points. Shared by My Picks, the
+ * results recap and share cards. `tone` lets non-Tailwind surfaces (OG images)
+ * pick a matching colour.
+ */
 export function pointsBadge(points: number) {
-  if (points >= 5) return { label: '+5 · Exact score', cls: 'border-emerald-400/40 bg-emerald-400/15 text-emerald-200' };
-  if (points >= 3) return { label: '+3 · Right result', cls: 'border-amber-400/40 bg-amber-400/15 text-amber-200' };
-  return { label: '0 pts', cls: 'border-white/15 bg-white/5 text-gray-400' };
+  if (points >= 5) return { label: '+5 · Exact score', tone: 'exact', cls: 'border-emerald-400/40 bg-emerald-400/15 text-emerald-200' } as const;
+  if (points === 4) return { label: '+4 · Right result and margin', tone: 'result', cls: 'border-amber-400/40 bg-amber-400/15 text-amber-200' } as const;
+  if (points === 3) return { label: '+3 · Right result', tone: 'result', cls: 'border-amber-400/40 bg-amber-400/15 text-amber-200' } as const;
+  if (points === 1) return { label: '+1 · One score right', tone: 'partial', cls: 'border-sky-400/40 bg-sky-400/15 text-sky-200' } as const;
+  return { label: '0 pts', tone: 'none', cls: 'border-white/15 bg-white/5 text-gray-400' } as const;
+}
+
+/** A pick "called it" when it got the result right (3+ points under either rules). */
+export function calledResult(points: number) {
+  return points >= 3;
 }
 
 /**
  * Prediction streak: a 🔥 "correct calls in a row" stat (the #1 retention mechanic
- * in comparable apps). A pick counts as correct when it banked points (right outcome
+ * in comparable apps). A pick counts as correct when it got the result right (right outcome
  * or exact score). `current` is the trailing run on the most-recently-settled picks;
  * `best` is the longest run anywhere in the settled history.
  *
@@ -77,7 +120,7 @@ export function currentStreak(
   let best = 0;
   let run = 0;
   for (const { prediction } of ordered) {
-    if (prediction.points_awarded > 0) {
+    if (calledResult(prediction.points_awarded)) {
       run += 1;
       best = Math.max(best, run);
     } else {

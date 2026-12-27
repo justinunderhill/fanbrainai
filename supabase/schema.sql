@@ -209,7 +209,7 @@ as $$
     coalesce(u.display_name, u.username, 'Anonymous fan') as display_name,
     coalesce(sum(p.points_awarded), 0)::int as total_points,
     count(*) filter (where p.points_awarded = 5)::int as exact_scores,
-    count(*) filter (where p.points_awarded = 3)::int as correct_outcomes,
+    count(*) filter (where p.points_awarded in (3, 4))::int as correct_outcomes,
     count(*)::int as total_predictions
   from public.predictions p
   join public.matches m on m.id = p.match_id
@@ -583,7 +583,7 @@ begin
     coalesce(u.display_name, u.username, 'Anonymous fan') as display_name,
     coalesce(sum(p.points_awarded), 0)::int as total_points,
     count(p.id) filter (where p.points_awarded = 5)::int as exact_scores,
-    count(p.id) filter (where p.points_awarded = 3)::int as correct_outcomes,
+    count(p.id) filter (where p.points_awarded in (3, 4))::int as correct_outcomes,
     count(p.id)::int as total_predictions
   from public.league_members m
   join public.users u on u.id = m.user_id

@@ -219,6 +219,7 @@ type SettleRow = {
     winner_team_id: string | null;
     home_team_id: string;
     away_team_id: string;
+    kickoff_time: string;
   };
 };
 
@@ -235,7 +236,7 @@ async function settlePredictions(supabase: SupabaseClient): Promise<{ finalPredi
       .from('predictions')
       .select(
         'id, points_awarded, predicted_home_score, predicted_away_score, predicted_winner_team_id, ' +
-          'match:matches!inner(home_score, away_score, winner_team_id, home_team_id, away_team_id)',
+          'match:matches!inner(home_score, away_score, winner_team_id, home_team_id, away_team_id, kickoff_time)',
       )
       .eq('match.status', 'final')
       .not('match.home_score', 'is', null)
@@ -249,6 +250,7 @@ async function settlePredictions(supabase: SupabaseClient): Promise<{ finalPredi
   for (const row of rows) {
     const { match } = row;
     const points = scorePrediction({
+      kickoffTime: match.kickoff_time,
       predictedHomeScore: row.predicted_home_score,
       predictedAwayScore: row.predicted_away_score,
       actualHomeScore: match.home_score,

@@ -23,7 +23,9 @@ type Summary = { usersNotified: number; predictionsMarked: number; deadSubscript
 
 function pointsPhrase(points: number): string {
   if (points >= 5) return 'you nailed the exact score, +5 pts!';
-  if (points >= 3) return 'you called the result, +3 pts!';
+  if (points === 4) return 'right result and margin, +4 pts!';
+  if (points === 3) return 'you called the result, +3 pts!';
+  if (points === 1) return 'one score right, +1 pt.';
   return 'no points this time — better luck next match.';
 }
 

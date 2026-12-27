@@ -84,9 +84,14 @@ Magic links remain available from the `Magic link` tab and still use `/auth/conf
 
 ## Scoring
 
+Matches kicking off from 28 December 2026:
+
 - Exact score: 5 points
-- Correct outcome only: 3 points
-- Wrong outcome: 0 points
+- Right result and winning margin: 4 points
+- Right result: 3 points
+- Wrong result, but one team's goals right: 1 point
+
+Earlier matches keep the original rules (5 exact, 3 right result, 0 otherwise).
 
 AI never awards points. `src/lib/scoring.ts` is the deterministic source of truth.
 
