@@ -241,36 +241,52 @@ type BrainSettleRow = {
   is_big_call: boolean;
   points_awarded: number;
   bonus_points: number;
-  match: {
-    home_score: number;
-    away_score: number;
-    winner_team_id: string | null;
-    home_team_id: string;
-    away_team_id: string;
-    kickoff_time: string;
-  };
 };
 
-/** Score the Brain's picks on final matches, exactly as players' picks are scored. */
+type FinalMatch = {
+  id: string;
+  home_score: number;
+  away_score: number;
+  winner_team_id: string | null;
+  home_team_id: string;
+  away_team_id: string;
+  kickoff_time: string;
+};
+
+/**
+ * Score the Brain's picks on final matches, exactly as players' picks are
+ * scored. brain_picks links to matches through round_matches, not directly,
+ * so the picks and their matches are read in two queries.
+ */
 export async function settleBrainPicks(supabase: SupabaseClient): Promise<number> {
-  const rows = await fetchAllPages<BrainSettleRow>((from, to) =>
+  const picks = await fetchAllPages<BrainSettleRow>((from, to) =>
     supabase
       .from('brain_picks')
       .select(
-        'round_id, match_id, predicted_home_score, predicted_away_score, predicted_winner_team_id, is_big_call, points_awarded, bonus_points, ' +
-          'match:matches!inner(home_score, away_score, winner_team_id, home_team_id, away_team_id, kickoff_time)',
+        'round_id, match_id, predicted_home_score, predicted_away_score, predicted_winner_team_id, is_big_call, points_awarded, bonus_points',
       )
-      .eq('match.status', 'final')
-      .not('match.home_score', 'is', null)
-      .not('match.away_score', 'is', null)
       .order('round_id')
       .order('match_id')
-      .range(from, to)
-      .overrideTypes<BrainSettleRow[], { merge: false }>(),
+      .range(from, to),
   );
+  if (picks.length === 0) return 0;
 
-  const changed = rows.flatMap((row) => {
-    const { match } = row;
+  const finals = new Map<string, FinalMatch>();
+  for (const ids of chunk([...new Set(picks.map((p) => p.match_id))])) {
+    const { data, error } = await supabase
+      .from('matches')
+      .select('id, home_score, away_score, winner_team_id, home_team_id, away_team_id, kickoff_time')
+      .in('id', ids)
+      .eq('status', 'final')
+      .not('home_score', 'is', null)
+      .not('away_score', 'is', null);
+    if (error) throw new Error(`brain matches lookup: ${error.message}`);
+    for (const m of (data ?? []) as FinalMatch[]) finals.set(m.id, m);
+  }
+
+  const changed = picks.flatMap((row) => {
+    const match = finals.get(row.match_id);
+    if (!match) return [];
     const points = scorePrediction({
       kickoffTime: match.kickoff_time,
       predictedHomeScore: row.predicted_home_score,
@@ -284,15 +300,13 @@ export async function settleBrainPicks(supabase: SupabaseClient): Promise<number
     return points !== row.points_awarded || bonus !== row.bonus_points ? [{ ...row, points, bonus }] : [];
   });
 
-  for (const batch of chunk(changed)) {
-    for (const row of batch) {
-      const { error } = await supabase
-        .from('brain_picks')
-        .update({ points_awarded: row.points, bonus_points: row.bonus })
-        .eq('round_id', row.round_id)
-        .eq('match_id', row.match_id);
-      if (error) throw new Error(`brain points update: ${error.message}`);
-    }
+  for (const row of changed) {
+    const { error } = await supabase
+      .from('brain_picks')
+      .update({ points_awarded: row.points, bonus_points: row.bonus })
+      .eq('round_id', row.round_id)
+      .eq('match_id', row.match_id);
+    if (error) throw new Error(`brain points update: ${error.message}`);
   }
   return changed.length;
 }
