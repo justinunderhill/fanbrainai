@@ -95,7 +95,7 @@ body {
   }
 
   .btn-ghost {
-    @apply bg-pitch-700 text-chalk hover:bg-pitch-600;
+    @apply bg-pitch-600 text-chalk hover:bg-pitch-500;
   }
 
   /* Selectable chip with press feedback. */

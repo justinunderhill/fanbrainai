@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/browser';
 import { pointsBadge } from '@/lib/scoring';
 import { nope, setSoundEnabled, soundEnabled, swell, thunk, tick } from '@/lib/sfx';
 import type { MatchWithTeams } from '@/lib/types';
-import { getOutcome, shortTeamName } from '@/lib/utils';
+import { competitionLabel, getOutcome, shortTeamName } from '@/lib/utils';
 
 export type SixMatch = MatchWithTeams & { competition: { code: string; name: string } };
 
@@ -43,14 +43,6 @@ const dayTime = new Intl.DateTimeFormat('en-ZA', {
   minute: '2-digit',
   timeZone: 'Africa/Johannesburg',
 });
-
-function competitionLabel(code: string, name: string) {
-  const family = code.replace(/\d+$/, '');
-  if (family === 'PL') return 'Premier League';
-  if (family === 'CL') return 'Champions League';
-  if (family === 'PSL') return 'PSL';
-  return name;
-}
 
 function samePick(a: Pick | undefined, b: Pick | undefined) {
   return a?.home === b?.home && a?.away === b?.away && (a?.advance ?? null) === (b?.advance ?? null);

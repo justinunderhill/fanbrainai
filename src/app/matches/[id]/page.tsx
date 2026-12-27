@@ -1,15 +1,16 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PredictionAuthGate } from '@/components/PredictionAuthGate';
 import { SetupNotice } from '@/components/SetupNotice';
 import { TeamBadge } from '@/components/TeamBadge';
 import { TeamFormPanel } from '@/components/TeamForm';
 import { RefreshResults } from '@/components/MatchUpdates';
-import { getMatch, getTeamForm } from '@/lib/data/public';
+import { getCompetitions, getMatch, getTeamForm } from '@/lib/data/public';
 import { fetchNextUnpredictedMatch } from '@/lib/next-action';
 import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
-import { formatKickoff } from '@/lib/utils';
+import { competitionLabel, formatKickoff, kickoffTime, matchStateLabel, shortTeamName, stageLabel } from '@/lib/utils';
 import type { MatchWithTeams, Prediction } from '@/lib/types';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +27,17 @@ async function getViewerData(matchId: string): Promise<{ initialPrediction: Pred
     fetchNextUnpredictedMatch(supabase, matchId),
   ]);
   return { initialPrediction: (existingResult.data as Prediction | null) ?? null, nextMatch };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  if (!hasSupabasePublicEnv() || !UUID_PATTERN.test(id)) return { title: 'Match · FanBrain AI' };
+  const match = await getMatch(id);
+  if (!match) return { title: 'Match · FanBrain AI' };
+  return {
+    title: `${shortTeamName(match.home_team.name)} v ${shortTeamName(match.away_team.name)} · FanBrain AI`,
+    description: `Predict ${match.home_team.name} v ${match.away_team.name} on FanBrain AI before kickoff.`,
+  };
 }
 
 export default async function MatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,34 +60,65 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
     getViewerData(id),
   ]);
 
+  const competition = (await getCompetitions()).find((c) => c.id === match.competition_id);
+  const context = [competitionLabel(competition?.code, competition?.name), stageLabel(match.stage)].filter(Boolean).join(' · ');
+  const started = match.status === 'final' || match.status === 'live';
+  const status =
+    match.status === 'live'
+      ? 'Live'
+      : match.status === 'final'
+        ? 'Full time'
+        : match.status === 'postponed'
+          ? 'Postponed'
+          : matchStateLabel(match);
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-emerald-400/16 to-transparent" />
-        <div className="relative mb-5 flex items-center justify-between text-sm text-gray-300">
-          <span className="font-bold">{match.stage}</span>
-          <span className="rounded-full border border-amber-300/35 bg-amber-300/12 px-3 py-1 text-xs font-black uppercase tracking-wide text-amber-100">{match.status}</span>
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <p className="text-sm font-semibold text-pitch-300">{context}</p>
+      <section className="rounded-3xl bg-pitch-800 p-4 sm:p-6">
+        <h1 className="sr-only">
+          {match.home_team.name} v {match.away_team.name}
+        </h1>
+        <div className="flex items-center justify-between gap-3">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold uppercase tracking-wide ${
+              match.status === 'live' ? 'bg-gold text-ink' : 'bg-pitch-950 text-pitch-200'
+            }`}
+          >
+            {match.status === 'live' && <span className="h-2 w-2 animate-pulse rounded-full bg-ink" aria-hidden="true" />}
+            {status}
+          </span>
+          {match.status === 'live' && <RefreshResults />}
         </div>
-        <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <div className="min-w-0">
+        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="flex min-w-0 flex-col items-center gap-2 text-center">
             <TeamBadge team={match.home_team} size="lg" />
-            <h1 className="mt-3 truncate text-2xl font-black">{match.home_team.name}</h1>
+            <p aria-hidden="true" className="w-full truncate font-display text-2xl font-extrabold uppercase leading-none sm:text-3xl">
+              {shortTeamName(match.home_team.name)}
+            </p>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-gray-950/60 px-3 py-3 text-xl font-black tabular-nums shadow-[0_0_30px_rgba(16,185,129,0.18)] backdrop-blur sm:px-5 sm:text-2xl">
-            {match.status === 'final' || match.status === 'live'
-              ? `${match.home_score ?? '–'} - ${match.away_score ?? '–'}`
-              : 'vs'}
+          <div className="text-center">
+            {started ? (
+              <p className="font-display text-6xl font-extrabold tabular-nums leading-none">
+                {match.home_score ?? 0}
+                <span className="px-1 text-pitch-400">-</span>
+                {match.away_score ?? 0}
+              </p>
+            ) : (
+              <p className="font-display text-4xl font-bold tabular-nums leading-none text-gold">{kickoffTime(match.kickoff_time)}</p>
+            )}
           </div>
-          <div className="min-w-0 text-right">
-            <div className="ml-auto w-fit">
-              <TeamBadge team={match.away_team} size="lg" />
-            </div>
-            <h1 className="mt-3 truncate text-2xl font-black">{match.away_team.name}</h1>
+          <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+            <TeamBadge team={match.away_team} size="lg" />
+            <p aria-hidden="true" className="w-full truncate font-display text-2xl font-extrabold uppercase leading-none sm:text-3xl">
+              {shortTeamName(match.away_team.name)}
+            </p>
           </div>
         </div>
-        <p className="relative mt-6 text-gray-200">{formatKickoff(match.kickoff_time)}{match.venue ? ` · ${match.venue}` : ''}</p>
-        <div className="relative mt-4"><RefreshResults /></div>
+        <p className="mt-4 text-center text-sm text-pitch-200">
+          {formatKickoff(match.kickoff_time)}
+          {match.venue ? ` · ${match.venue}` : ''}
+        </p>
       </section>
 
       <TeamFormPanel

@@ -102,28 +102,28 @@ export function ResultsRecap({
   }
 
   return (
-    <section className="card-gradient animate-pop-in relative overflow-hidden rounded-[2rem] border border-emerald-400/30 p-6 shadow-glow sm:p-8">
+    <section className="animate-pop-in relative overflow-hidden rounded-3xl bg-pitch-800 p-5 sm:p-8">
       {hasExact && !reduceMotion && <Confetti />}
       <button
         onClick={dismiss}
         aria-label="Dismiss results recap"
-        className="btn btn-ghost absolute right-4 top-4 h-9 w-9 p-0"
+        className="btn btn-ghost absolute right-4 top-4 h-11 w-11 p-0"
       >
         <X size={16} />
       </button>
 
-      <p className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/12 px-4 py-2 text-sm font-bold text-emerald-100">
+      <p className="inline-flex items-center gap-2 rounded-full bg-pitch-950 px-3 py-1.5 text-sm font-bold text-pitch-200">
         <Sparkles size={16} /> Results are in
       </p>
-      <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">
-        You banked <span className="text-emerald-300 tabular-nums">+{pointsBanked}</span> this round
+      <h2 className="mt-3 font-display text-4xl font-extrabold uppercase leading-none sm:text-5xl">
+        You banked <span className="text-gold tabular-nums">+{pointsBanked}</span> this round
       </h2>
       {rank != null && (
-        <p className="mt-2 flex items-center gap-2 text-gray-300">
-          <Trophy size={16} className="text-amber-200" />
+        <p className="mt-3 flex items-center gap-2 text-pitch-200">
+          <Trophy size={16} className="text-gold" aria-hidden="true" />
           <span className="font-bold text-white">You&apos;re #{rank}</span>
           {rankDelta != null && rankDelta !== 0 && (
-            <span className={`inline-flex items-center gap-1 font-bold ${rankDelta > 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+            <span className={`inline-flex items-center gap-1 font-bold ${rankDelta > 0 ? 'text-[#9BE3B0]' : 'text-[#FFB4A8]'}`}>
               {rankDelta > 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
               {Math.abs(rankDelta)} since you last checked
             </span>
@@ -136,9 +136,9 @@ export function ResultsRecap({
         </p>
       )}
       {streak.current >= 2 && (
-        <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-orange-400/40 bg-orange-400/12 px-3 py-1.5 text-sm font-bold text-orange-200">
+        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-sm font-bold text-ink">
           <Flame size={15} /> {streak.current} correct calls in a row
-          {streak.current >= streak.best && streak.best > 2 && <span className="text-orange-100/80">· your best yet</span>}
+          {streak.current >= streak.best && streak.best > 2 && <span className="opacity-75">· your best yet</span>}
         </p>
       )}
 
@@ -151,7 +151,7 @@ export function ResultsRecap({
             failed: false,
           };
           return (
-            <div key={prediction.id} className="rounded-3xl border border-white/10 bg-white/[0.03] p-4">
+            <div key={prediction.id} className="rounded-2xl bg-pitch-700 p-4">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className="inline-flex items-center gap-2 font-bold">
                   <TeamBadge team={match.home_team} size="sm" />
@@ -160,29 +160,29 @@ export function ResultsRecap({
                   </span>
                   <TeamBadge team={match.away_team} size="sm" />
                 </span>
-                <span className="text-sm text-gray-400">
-                  you called <span className="font-bold text-emerald-300 tabular-nums">{prediction.predicted_home_score}–{prediction.predicted_away_score}</span>
+                <span className="text-sm text-pitch-200">
+                  you called <span className="font-bold text-gold tabular-nums">{prediction.predicted_home_score}–{prediction.predicted_away_score}</span>
                   {(() => {
                     const advance = advancingTeam(prediction.predicted_winner_team_id, match);
-                    return advance ? <span className="font-bold text-amber-200"> · {advance.name} through</span> : null;
+                    return advance ? <span className="font-bold text-chalk"> · {advance.name} through</span> : null;
                   })()}
                 </span>
                 <span className={`ml-auto rounded-full border px-3 py-1 text-sm font-bold ${badge.cls}`}>{badge.label}</span>
               </div>
 
               {debrief?.loading && (
-                <p className="mt-3 flex items-center gap-2 text-sm text-gray-400">
+                <p className="mt-3 flex items-center gap-2 text-sm text-pitch-200">
                   <Loader2 size={15} className="animate-spin" /> FanBrain is breaking it down…
                 </p>
               )}
               {debrief?.text && (
-                <div className="mt-3 rounded-2xl border border-sky-400/30 bg-sky-400/10 p-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-sky-200">AI Debrief</p>
-                  <p className="mt-1 text-gray-100">{debrief.text}</p>
+                <div className="mt-3 rounded-2xl bg-pitch-800 p-3">
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-gold">AI debrief</p>
+                  <p className="mt-1 text-chalk">{debrief.text}</p>
                 </div>
               )}
               {debrief?.failed && !debrief.text && (
-                <Link href={`/matches/${match.id}`} className="nav-link mt-3 inline-block text-sm text-gray-400">
+                <Link href={`/matches/${match.id}`} className="nav-link mt-3 inline-block text-sm text-pitch-200">
                   View debrief →
                 </Link>
               )}
@@ -209,7 +209,7 @@ export function ResultsRecap({
   );
 }
 
-const CONFETTI_COLORS = ['#34d399', '#fbbf24', '#38bdf8', '#f472b6', '#a78bfa'];
+const CONFETTI_COLORS = ['#FFC93C', '#FFE08A', '#F4F1E8', '#A8C5B5', '#FF6B5A'];
 
 function Confetti() {
   // Deterministic-enough scatter generated once on mount; CSS does the rest.

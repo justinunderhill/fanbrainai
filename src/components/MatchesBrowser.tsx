@@ -1,67 +1,92 @@
 import Link from 'next/link';
-import { MatchCard } from '@/components/MatchCard';
+import { MatchDayList, MatchRow, type RowFlags } from '@/components/MatchRow';
 import { RefreshResults } from '@/components/MatchUpdates';
 import type { MatchWithTeams } from '@/lib/types';
 
 type View = 'upcoming' | 'completed';
 
 /**
- * Upcoming/Completed toggle for the match grid. The page above already fetches
- * only the matches for the active tab (server-filtered by status), so this
- * component just renders what it's given — switching tabs is a real navigation
- * (?view=), not a client-side filter over an already-downloaded full season.
+ * Upcoming/Completed switch and the day-grouped match list. The page fetches
+ * and windows the matches (next or last two weeks unless ?range=all), so this
+ * only renders what it's given; switching tabs is a real navigation.
  */
 export function MatchesBrowser({
   matches,
-  predictedMatchIds,
+  postponed,
+  hiddenCount,
   view,
   upcomingCount,
   completedCount,
   competitionCode,
+  flags,
+  now,
 }: {
   matches: MatchWithTeams[];
-  predictedMatchIds: string[];
+  postponed: MatchWithTeams[];
+  /** Matches outside the default two-week window, reachable with ?range=all. */
+  hiddenCount: number;
   view: View;
   upcomingCount: number;
   completedCount: number;
   competitionCode: string | null;
+  flags: Record<string, RowFlags>;
+  now: number;
 }) {
-  const predicted = new Set(predictedMatchIds);
-
-  function href(nextView: View) {
+  function href(nextView: View, all = false) {
     const params = new URLSearchParams();
     if (competitionCode) params.set('competition', competitionCode);
     if (nextView === 'completed') params.set('view', 'completed');
+    if (all) params.set('range', 'all');
     const query = params.toString();
     return query ? `/matches?${query}` : '/matches';
   }
+  const flagsFor = (m: MatchWithTeams) => flags[m.id] ?? {};
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-2xl border border-white/10 bg-white/[0.03] p-1">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <nav aria-label="Which matches" className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-pitch-800 p-1 sm:max-w-xs">
           <TabLink href={href('upcoming')} active={view === 'upcoming'} count={upcomingCount}>
             Upcoming
           </TabLink>
           <TabLink href={href('completed')} active={view === 'completed'} count={completedCount}>
-            Completed
+            Results
           </TabLink>
-        </div>
+        </nav>
         <RefreshResults />
       </div>
 
-      {matches.length === 0 ? (
-        <p className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-gray-400">
+      {matches.length === 0 && postponed.length === 0 ? (
+        <p className="rounded-3xl bg-pitch-800 p-6 text-center text-pitch-200">
           {view === 'upcoming'
-            ? 'No upcoming matches right now — check the Completed tab to revisit results.'
-            : 'No completed matches yet. Once games finish, you can review them here.'}
+            ? 'No upcoming matches right now. The Results tab has the latest scores.'
+            : 'No results yet. Finished matches show up here.'}
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {matches.map((match) => (
-            <MatchCard key={match.id} match={match} predicted={predicted.has(match.id)} />
-          ))}
-        </div>
+        <MatchDayList matches={matches} flags={flagsFor} now={now} />
+      )}
+
+      {hiddenCount > 0 && (
+        <Link
+          href={href(view, true)}
+          className="flex min-h-12 items-center justify-center rounded-2xl bg-pitch-800 font-bold text-gold hover:bg-pitch-700"
+        >
+          {view === 'upcoming' ? `Show ${hiddenCount} later fixtures` : `Show ${hiddenCount} older results`}
+        </Link>
+      )}
+
+      {postponed.length > 0 && (
+        <section aria-label="Postponed">
+          <h3 className="text-sm font-extrabold uppercase tracking-wide text-pitch-300">Postponed</h3>
+          <p className="mb-2 text-sm text-pitch-300">New dates to come. They&apos;ll move up the list once rescheduled.</p>
+          <ul className="flex flex-col gap-1.5">
+            {postponed.map((m) => (
+              <li key={m.id}>
+                <MatchRow match={m} now={now} {...flagsFor(m)} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );
@@ -82,18 +107,12 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-black transition-colors ${
-        active ? 'bg-emerald-400 text-gray-950 shadow-glow' : 'text-gray-300 hover:bg-white/5 hover:text-white'
+      className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors ${
+        active ? 'bg-gold text-ink' : 'text-pitch-200 hover:text-chalk'
       }`}
     >
       {children}
-      <span
-        className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
-          active ? 'bg-gray-950/20 text-gray-950' : 'bg-white/10 text-gray-400'
-        }`}
-      >
-        {count}
-      </span>
+      <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${active ? 'bg-ink/15' : 'bg-pitch-700 text-pitch-300'}`}>{count}</span>
     </Link>
   );
 }

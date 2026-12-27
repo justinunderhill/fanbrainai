@@ -1,18 +1,18 @@
 import Link from 'next/link';
-import { BrainCircuit, Clock, Crown, Flame, Globe2, Trophy } from 'lucide-react';
-import { MatchCard } from '@/components/MatchCard';
+import { ChevronRight, Clock, Crown } from 'lucide-react';
+import { MatchDayList, MatchRow, type RowFlags } from '@/components/MatchRow';
 import { NextActionCard } from '@/components/NextActionCard';
 import { ResultsRecap, type RecapItem } from '@/components/ResultsRecap';
 import { SetupNotice } from '@/components/SetupNotice';
 import { ShareButtons } from '@/components/ShareButtons';
 import { TeamBadge } from '@/components/TeamBadge';
 import {
+  getCompetitions,
   getLeaderboard,
   getLiveMatches,
   getScheduledMatches,
   getTopOfTheLog,
   getUpcomingCompetitionKickoff,
-  type TopOfTheLog,
 } from '@/lib/data/public';
 import { buildNextAction, fetchNextUnpredictedMatch, type NextAction } from '@/lib/next-action';
 import { currentStreak } from '@/lib/scoring';
@@ -21,6 +21,7 @@ import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { fetchAllPages, MATCH_WITH_TEAMS_SELECT } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/supabase/server';
 import type { MatchStatus, MatchWithTeams, Prediction } from '@/lib/types';
+import { competitionLabel } from '@/lib/utils';
 
 const UPCOMING_SHOWN = 6;
 // The recap only ever shows picks the fan hasn't seen yet, which are always the
@@ -48,12 +49,15 @@ async function getNextTournamentCountdown(): Promise<NextTournament | null> {
 
 type PickSummary = {
   id: string;
+  match_id: string;
   points_awarded: number;
   match: { status: MatchStatus; kickoff_time: string };
 };
 
 type FanData = {
   nextAction: NextAction;
+  predicted: Set<string>;
+  clubs: Set<string>;
   recap: { settled: RecapItem[]; rank: number | null; streak: { current: number; best: number } } | null;
 };
 
@@ -64,17 +68,19 @@ async function getFanData(): Promise<FanData> {
   if (!userId) {
     return {
       nextAction: buildNextAction({ signedIn: false, predictionCount: 0, pendingCount: 0, nextMatch: null }),
+      predicted: new Set(),
+      clubs: new Set(),
       recap: null,
     };
   }
 
   // One light query covers counts, pending results and the streak; full rows
   // are only fetched for the handful of recent settled picks the recap shows.
-  const [picks, nextMatch] = await Promise.all([
+  const [picks, nextMatch, clubResult] = await Promise.all([
     fetchAllPages<PickSummary>((from, to) =>
       supabase
         .from('predictions')
-        .select('id, points_awarded, match:matches!inner(status, kickoff_time)')
+        .select('id, match_id, points_awarded, match:matches!inner(status, kickoff_time)')
         .eq('user_id', userId)
         .order('id')
         .range(from, to)
@@ -84,12 +90,15 @@ async function getFanData(): Promise<FanData> {
       return [] as PickSummary[];
     }),
     fetchNextUnpredictedMatch(supabase),
+    supabase.from('user_clubs').select('team_id').eq('user_id', userId),
   ]);
+  const predicted = new Set(picks.map((p) => p.match_id));
+  const clubs = new Set((clubResult.data ?? []).map((c: { team_id: string }) => c.team_id));
 
   const pendingCount = picks.filter((p) => p.match.status !== 'final').length;
   const nextAction = buildNextAction({ signedIn: true, predictionCount: picks.length, pendingCount, nextMatch });
   if (picks.length === 0) {
-    return { nextAction, recap: { settled: [], rank: null, streak: { current: 0, best: 0 } } };
+    return { nextAction, predicted, clubs, recap: { settled: [], rank: null, streak: { current: 0, best: 0 } } };
   }
 
   const settledPicks = picks
@@ -112,175 +121,143 @@ async function getFanData(): Promise<FanData> {
     .sort((a, b) => new Date(b.match.kickoff_time).getTime() - new Date(a.match.kickoff_time).getTime());
 
   const index = standings.findIndex((row) => row.user_id === userId);
-  return { nextAction, recap: { settled, rank: index >= 0 ? index + 1 : null, streak } };
+  return { nextAction, predicted, clubs, recap: { settled, rank: index >= 0 ? index + 1 : null, streak } };
 }
 
 export default async function Home() {
-  const supabaseConfigured = hasSupabasePublicEnv();
-  const [displayedMatches, liveMatches, topOfTheLog, nextTournament, fanData] = supabaseConfigured
-    ? await Promise.all([
-        getScheduledMatches(UPCOMING_SHOWN),
-        getLiveMatches(),
-        getTopOfTheLog(),
-        getNextTournamentCountdown(),
-        getFanData(),
-      ])
-    : [[], [], [] as TopOfTheLog[], null, null];
-  const featuredMatch = displayedMatches[0];
-  const recap = fanData?.recap ?? null;
-  const nextAction = fanData?.nextAction ?? null;
+  if (!hasSupabasePublicEnv()) return <SetupNotice />;
+
+  const [upcoming, liveMatches, topOfTheLog, nextTournament, fanData, competitions] = await Promise.all([
+    getScheduledMatches(UPCOMING_SHOWN),
+    getLiveMatches(),
+    getTopOfTheLog(),
+    getNextTournamentCountdown(),
+    getFanData(),
+    getCompetitions(),
+  ]);
+  // Server component: renders once per request, so reading the clock here is safe.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  const { recap, nextAction, predicted, clubs } = fanData;
+  const labels = new Map(competitions.map((c) => [c.id, competitionLabel(c.code, c.name)]));
+  const flags = (m: MatchWithTeams): RowFlags => ({
+    competition: labels.get(m.competition_id),
+    predicted: predicted.has(m.id),
+    yourClub: clubs.has(m.home_team.id) || clubs.has(m.away_team.id),
+  });
 
   return (
-    <div className="space-y-10">
+    <div className="mx-auto flex max-w-2xl flex-col gap-6">
       {recap && recap.settled.length > 0 && <ResultsRecap settled={recap.settled} rank={recap.rank} streak={recap.streak} />}
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8 md:p-12">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-60" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-emerald-400/18 to-transparent" />
-        <div className="relative max-w-3xl">
-          <p className="mb-4 inline-flex rounded-full border border-amber-300/35 bg-amber-300/12 px-4 py-2 text-sm font-bold text-amber-100 shadow-[0_0_30px_rgba(251,191,36,0.16)]">
-            AI football engagement lab
+
+      <section className="rounded-3xl bg-pitch-800 p-5 sm:p-8">
+        {nextTournament && (
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-pitch-950 px-3 py-1.5 text-sm font-bold text-pitch-200">
+            <Clock size={15} aria-hidden="true" />
+            {nextTournament.daysUntil} {nextTournament.daysUntil === 1 ? 'day' : 'days'} until {nextTournament.competitionName} kicks off
           </p>
-          {nextTournament && (
-            <p className="mb-4 ml-2 inline-flex items-center gap-2 rounded-full border border-sky-300/35 bg-sky-400/12 px-4 py-2 text-sm font-bold text-sky-100">
-              <Clock size={16} />
-              {nextTournament.daysUntil} {nextTournament.daysUntil === 1 ? 'day' : 'days'} until {nextTournament.competitionName} kicks off
-            </p>
-          )}
-          <h1 className="text-4xl font-black tracking-tight md:text-6xl">Make your predictions. Let AI reveal what kind of fan you really are.</h1>
-          <p className="mt-5 max-w-2xl text-lg text-gray-200">
-            FanBrain AI turns match predictions into AI verdicts, safe roasts, post-match debriefs, and dynamic fan personalities. No betting. Just football brains, chaos, and bragging rights.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/six" className="btn btn-primary px-6 py-3 text-base">Play the Weekly Six</Link>
-            <Link href="/tables" className="btn btn-ghost px-6 py-3 text-base">View the tables</Link>
-          </div>
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-white/10 bg-gray-950/55 p-4 backdrop-blur">
-              <BrainCircuit className="mb-3 text-emerald-300" size={22} />
-              <p className="text-sm font-black">AI verdicts</p>
-              <p className="mt-1 text-xs text-gray-300">Sharp takes after every pick.</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-gray-950/55 p-4 backdrop-blur">
-              <Flame className="mb-3 text-orange-300" size={22} />
-              <p className="text-sm font-black">Safe roasts</p>
-              <p className="mt-1 text-xs text-gray-300">Playful heat, no abuse.</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-gray-950/55 p-4 backdrop-blur">
-              <Globe2 className="mb-3 text-sky-300" size={22} />
-              <p className="text-sm font-black">Global fever</p>
-              <p className="mt-1 text-xs text-gray-300">Built for Premier League, Champions League &amp; more.</p>
-            </div>
-          </div>
-          {featuredMatch && (
-            <div className="mt-8 inline-flex max-w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-gray-200 backdrop-blur">
-              <Trophy size={17} className="shrink-0 text-amber-200" />
-              <span className="inline-flex min-w-0 items-center gap-2 font-bold">
-                <span className="shrink-0">Next up:</span>
-                <TeamBadge team={featuredMatch.home_team} size="sm" />
-                <span className="truncate">{featuredMatch.home_team.name}</span>
-                <span className="shrink-0 text-gray-400">vs</span>
-                <TeamBadge team={featuredMatch.away_team} size="sm" />
-                <span className="truncate">{featuredMatch.away_team.name}</span>
-              </span>
-            </div>
-          )}
+        )}
+        <h1 className="font-display text-5xl font-extrabold uppercase leading-[0.9] sm:text-7xl">
+          Call the scores.
+          <br />
+          <span className="text-gold">Beat the Brain.</span>
+        </h1>
+        <p className="mt-4 max-w-xl text-pitch-200">
+          Predict the PSL, Premier League and Champions League. FanBrain&apos;s AI reacts to every pick, the weekly tables reset every
+          Monday, and there&apos;s no betting, just bragging rights.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/six" className="btn btn-primary px-6 py-3 text-base">Play the Weekly Six</Link>
+          <Link href="/tables" className="btn btn-ghost px-6 py-3 text-base">View the tables</Link>
         </div>
       </section>
 
       <Link
         href="/six"
-        className="flex items-center gap-4 rounded-3xl bg-pitch-800 p-5 text-chalk transition-colors hover:bg-pitch-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+        className="flex items-center gap-4 rounded-3xl bg-pitch-800 p-4 text-chalk transition-colors hover:bg-pitch-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold sm:p-5"
       >
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gold font-display text-3xl font-extrabold text-ink">6</span>
         <span className="min-w-0 flex-1">
           <span className="block font-display text-3xl font-extrabold uppercase leading-none">Your Weekly Six</span>
           <span className="mt-1 block text-sm text-pitch-200">Six big matches this week. Call the scores, pick one for double points.</span>
         </span>
-        <span className="hidden rounded-2xl bg-gold px-4 py-2 font-bold text-ink sm:block">Play</span>
+        <ChevronRight size={22} className="shrink-0 text-gold" aria-hidden="true" />
       </Link>
 
-      {nextAction && <NextActionCard action={nextAction} />}
-
-      {topOfTheLog.length > 0 && (
-        <section>
-          <div className="mb-5 flex items-end justify-between">
-            <div>
-              <h2 className="text-2xl font-black">Top of the log</h2>
-              <p className="text-gray-400">Who&apos;s leading each competition right now.</p>
-            </div>
-            <Link href="/table" className="text-sm font-bold text-emerald-300">Full table</Link>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {topOfTheLog.map(({ competition, leader }) => (
-                <Link
-                  key={competition.id}
-                  href={`/table?competition=${competition.code}`}
-                  className="card-gradient card-interactive flex items-center gap-3 rounded-3xl border border-white/10 p-5 shadow-glow"
-                >
-                  <span className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-3 text-amber-200">
-                    <Crown size={20} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold uppercase tracking-wide text-gray-400">{competition.name}</p>
-                    <div className="mt-1 flex items-center gap-2">
-                      <TeamBadge team={leader.team} size="sm" />
-                      <span className="truncate font-black text-white">{leader.team.name}</span>
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-xl font-black tabular-nums text-emerald-300">{leader.points}</p>
-                    <p className="text-xs text-gray-400">pts</p>
-                  </div>
-                </Link>
-              ))}
-          </div>
-        </section>
-      )}
+      <NextActionCard action={nextAction} />
 
       {liveMatches.length > 0 && (
         <section>
-          <div className="mb-5 flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-red-300/40 bg-red-400/15 px-3 py-1 text-sm font-black text-red-100">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" />
-              Live now
-            </span>
-            <p className="text-gray-400">Matches in progress right now.</p>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {liveMatches.map((match) => <MatchCard key={match.id} match={match} />)}
-          </div>
+          <SectionHeading title="Live now" />
+          <ul className="flex flex-col gap-1.5">
+            {liveMatches.map((m) => (
+              <li key={m.id}>
+                <MatchRow match={m} now={now} {...flags(m)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {upcoming.length > 0 && (
+        <section>
+          <SectionHeading title="Coming up" href="/matches" linkLabel="All matches" />
+          <MatchDayList matches={upcoming} flags={flags} now={now} />
+        </section>
+      )}
+
+      {topOfTheLog.length > 0 && (
+        <section>
+          <SectionHeading title="Top of the log" href="/table" linkLabel="Full log" />
+          <ul className="flex flex-col gap-1.5">
+            {topOfTheLog.map(({ competition, leader }) => (
+              <li key={competition.id}>
+                <Link
+                  href={`/table?competition=${competition.code}`}
+                  className="flex min-h-16 items-center gap-3 rounded-2xl bg-pitch-800 px-3.5 py-3 transition-colors hover:bg-pitch-700"
+                >
+                  <Crown size={18} className="shrink-0 text-gold" aria-hidden="true" />
+                  <TeamBadge team={leader.team} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{leader.team.name}</span>
+                    <span className="block text-xs font-semibold text-pitch-300">{competitionLabel(competition.code, competition.name)}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-display text-2xl font-extrabold tabular-nums leading-none text-gold">{leader.points}</span>
+                    <span className="text-xs text-pitch-300">pts</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
       <section>
-        {!supabaseConfigured && <div className="mb-5"><SetupNotice /></div>}
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <h2 className="text-2xl font-black">Upcoming matches</h2>
-            <p className="text-gray-400">Make your picks before kickoff and climb the leaderboard.</p>
-          </div>
-          <Link href="/matches" className="text-sm font-bold text-emerald-300">See all</Link>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {displayedMatches.map((match) => <MatchCard key={match.id} match={match} />)}
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-5">
-          <h2 className="text-2xl font-black">Spread the word</h2>
-          <p className="text-gray-400">Pull your friends into the football chaos — more rivals, more bragging rights.</p>
-        </div>
+        <SectionHeading title="Bring your mates" />
         <ShareButtons
           path="/"
           showImage={false}
-          tone="amber"
           title="FanBrain AI"
           heading="Invite friends to FanBrain"
-          blurb="Share the app so your group can predict, get AI verdicts, and battle for the leaderboard together."
-          shareText="Predicting Premier League, Champions League and more with FanBrain AI — make your calls and find out what kind of fan you really are ⚽"
+          blurb="More rivals on the tables, more bragging rights. Share the app with your group."
+          shareText="Predicting the PSL, Premier League and Champions League on FanBrain AI. Make your calls and see if you can beat the Brain."
         />
       </section>
+    </div>
+  );
+}
+
+function SectionHeading({ title, href, linkLabel }: { title: string; href?: string; linkLabel?: string }) {
+  return (
+    <div className="mb-3 flex items-end justify-between gap-3">
+      <h2 className="font-display text-3xl font-extrabold uppercase leading-none">{title}</h2>
+      {href && linkLabel && (
+        <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-gold underline-offset-2 hover:underline">
+          {linkLabel}
+          <ChevronRight size={16} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }

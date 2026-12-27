@@ -65,9 +65,9 @@ export function PushOptIn({ active }: { active: boolean }) {
   if (!visible) return null;
 
   return (
-    <div className="bottom-safe fixed inset-x-3 z-50 mx-auto max-w-md animate-slide-up rounded-3xl border border-sky-300/25 bg-gray-950/95 p-4 shadow-glow backdrop-blur sm:inset-x-auto sm:right-4">
+    <div className="bottom-safe fixed inset-x-3 z-50 mx-auto max-w-md animate-slide-up rounded-3xl bg-pitch-950 p-4 sm:inset-x-auto sm:right-4">
       <div className="flex items-start gap-3">
-        <span className="rounded-2xl bg-sky-400 p-2 text-gray-950">
+        <span className="rounded-2xl bg-gold p-2 text-ink">
           <Bell size={18} />
         </span>
         <div className="min-w-0 flex-1">
@@ -75,13 +75,13 @@ export function PushOptIn({ active }: { active: boolean }) {
           <p className="mt-1 text-sm text-gray-300">
             We&apos;ll notify you only about matches you predicted — your score and points, nothing else.
           </p>
-          {error && <p className="mt-2 text-sm text-amber-300">{error}</p>}
+          {error && <p className="mt-2 text-sm text-coral">{error}</p>}
           <button onClick={enable} disabled={busy} className="btn btn-primary mt-3 px-4 py-2 text-sm">
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Bell size={15} />}
             {busy ? 'Turning on...' : 'Notify me'}
           </button>
         </div>
-        <button onClick={dismiss} aria-label="Dismiss notification prompt" className="btn btn-ghost h-8 w-8 shrink-0 p-0">
+        <button onClick={dismiss} aria-label="Dismiss notification prompt" className="btn btn-ghost h-11 w-11 shrink-0 p-0">
           <X size={15} />
         </button>
       </div>

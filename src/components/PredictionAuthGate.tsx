@@ -18,7 +18,7 @@ export function PredictionAuthGate({
 
   if (loading) {
     return (
-      <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5 text-gray-300">
+      <section className="rounded-3xl bg-pitch-800 p-5 text-pitch-200">
         Checking sign-in...
       </section>
     );

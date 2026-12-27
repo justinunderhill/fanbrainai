@@ -9,7 +9,7 @@ import { SignInToPredictPanel } from '@/components/SignInToPredictPanel';
 import { TeamBadge } from '@/components/TeamBadge';
 import { useAuth } from '@/components/AuthProvider';
 import { createClient } from '@/lib/supabase/browser';
-import { getOutcome } from '@/lib/utils';
+import { getOutcome, stageLabel } from '@/lib/utils';
 
 const styles: { value: PredictionStyle; label: string }[] = [
   { value: 'head', label: 'Head says' },
@@ -225,30 +225,30 @@ export function PredictionForm({
 
   if (locked) {
     if (!initialPrediction) {
-      return <div className="rounded-3xl border border-amber-400/30 bg-amber-400/10 p-5 text-amber-100">Predictions are locked for this match.</div>;
+      return <div className="rounded-3xl bg-pitch-800 p-5 text-pitch-200">Predictions closed at kickoff for this match.</div>;
     }
     const styleLabel = styles.find((s) => s.value === initialPrediction.prediction_style)?.label ?? initialPrediction.prediction_style;
     return (
-      <section className="rounded-3xl border border-amber-400/30 bg-amber-400/10 p-5">
+      <section className="rounded-3xl bg-pitch-800 p-4 sm:p-5">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-black text-amber-100">Your locked-in pick</h2>
-          <span className="rounded-full border border-amber-400/40 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-200">Locked</span>
+          <h2 className="font-display text-3xl font-extrabold uppercase leading-none">Your pick</h2>
+          <span className="rounded-full bg-pitch-950 px-3 py-1 text-xs font-bold uppercase tracking-wide text-pitch-200">Locked</span>
         </div>
-        <p className="mt-1 text-sm text-amber-200/80">Predictions are closed for this match — here&apos;s what you called.</p>
-        <div className="mt-4 flex flex-wrap items-center gap-3 text-amber-50">
-          <span className="text-3xl font-black tabular-nums">{initialPrediction.predicted_home_score} – {initialPrediction.predicted_away_score}</span>
-          <span className="rounded-full bg-amber-400/20 px-3 py-1 text-sm font-bold">{styleLabel}</span>
+        <p className="mt-1 text-sm text-pitch-300">Picks closed at kickoff. Here&apos;s what you called.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <span className="font-display text-5xl font-extrabold tabular-nums text-gold">{initialPrediction.predicted_home_score} – {initialPrediction.predicted_away_score}</span>
+          <span className="rounded-full bg-pitch-700 px-3 py-1 text-sm font-bold">{styleLabel}</span>
           {(() => {
             const advanceTeam = [match.home_team, match.away_team].find((t) => t.id === initialPrediction.predicted_winner_team_id);
             return advanceTeam ? (
-              <span className="rounded-full bg-amber-400/20 px-3 py-1 text-sm font-bold">{advanceTeam.name} to advance</span>
+              <span className="rounded-full bg-pitch-700 px-3 py-1 text-sm font-bold">{advanceTeam.name} to advance</span>
             ) : null;
           })()}
         </div>
-        {initialPrediction.user_reason && <p className="mt-3 text-sm text-amber-100/90">&ldquo;{initialPrediction.user_reason}&rdquo;</p>}
-        {aiVerdict && <div className="mt-4 rounded-3xl border border-emerald-400/30 bg-emerald-400/10 p-4"><p className="text-sm font-bold text-emerald-200">AI Verdict</p><p className="mt-2 text-gray-100">{aiVerdict}</p></div>}
-        {aiRoast && <div className="mt-4 rounded-3xl border border-pink-400/30 bg-pink-400/10 p-4"><p className="text-sm font-bold text-pink-200">Roast Mode</p><p className="mt-2 text-gray-100">{aiRoast}</p></div>}
-        <div className="mt-5 flex flex-wrap gap-3 border-t border-amber-400/20 pt-5">
+        {initialPrediction.user_reason && <p className="mt-3 text-sm text-pitch-200">&ldquo;{initialPrediction.user_reason}&rdquo;</p>}
+        {aiVerdict && <div className="mt-4 rounded-2xl bg-pitch-700 p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-gold">AI verdict</p><p className="mt-1.5 text-chalk">{aiVerdict}</p></div>}
+        {aiRoast && <div className="mt-4 rounded-2xl bg-pitch-700 p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-coral">Roast</p><p className="mt-1.5 text-chalk">{aiRoast}</p></div>}
+        <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/matches" className="btn btn-primary px-5 py-3">
             Pick another match
             <ArrowRight size={18} />
@@ -260,9 +260,9 @@ export function PredictionForm({
   }
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-      <h2 className="mb-1 text-xl font-black">{isEditing ? 'Update your prediction' : 'Make your prediction'}</h2>
-      <p className="mb-5 text-sm text-gray-400">
+    <section className="rounded-3xl bg-pitch-800 p-4 sm:p-5">
+      <h2 className="font-display text-3xl font-extrabold uppercase leading-none">{isEditing ? 'Update your prediction' : 'Make your prediction'}</h2>
+      <p className="mb-5 mt-1 text-sm text-pitch-200">
         {isEditing
           ? `You called ${initialPrediction!.predicted_home_score}–${initialPrediction!.predicted_away_score}. Tweak it before kickoff and FanBrain will re-react.`
           : 'Pick the score, choose your fan-brain mode, and let AI react.'}
@@ -274,9 +274,9 @@ export function PredictionForm({
       </div>
 
       {showAdvanceToggle && (
-        <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] p-4">
-          <p className="text-sm font-bold text-amber-100">{match.stage} — who goes through on penalties?</p>
-          <p className="mt-1 text-xs text-amber-200/80">A draw can’t stand in the knockouts. Call the shootout to keep your pick alive.</p>
+        <div className="mt-4 rounded-2xl bg-pitch-700 p-4">
+          <p className="text-sm font-bold">{stageLabel(match.stage)}: who goes through on penalties?</p>
+          <p className="mt-1 text-xs text-pitch-300">A draw can’t stand in the knockouts. Call the shootout to keep your pick alive.</p>
           <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Who advances on penalties">
             {[match.home_team, match.away_team].map((team) => {
               const selected = advanceTeamId === team.id;
@@ -286,10 +286,10 @@ export function PredictionForm({
                   type="button"
                   onClick={() => setAdvanceTeamId(team.id)}
                   aria-pressed={selected}
-                  className={`chip flex items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-sm font-bold ${
+                  className={`chip flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2 text-sm font-bold ${
                     selected
-                      ? 'scale-[1.03] border-amber-300 bg-amber-300 text-gray-950 shadow-glow-strong'
-                      : 'border-white/10 bg-white/5 text-gray-200 hover:border-amber-300/40 hover:bg-white/10'
+                      ? 'border-gold bg-gold text-ink'
+                      : 'border-pitch-600 bg-pitch-800 text-chalk hover:border-gold/60'
                   }`}
                 >
                   <TeamBadge team={team} size="sm" />
@@ -310,10 +310,10 @@ export function PredictionForm({
               type="button"
               onClick={() => setPredictionStyle(item.value)}
               aria-pressed={selected}
-              className={`chip rounded-2xl border px-3 py-2 text-sm font-bold ${
+              className={`chip min-h-11 rounded-2xl border-2 px-3 py-2 text-sm font-bold ${
                 selected
-                  ? 'scale-[1.03] border-emerald-400 bg-emerald-400 text-gray-950 shadow-glow-strong'
-                  : 'border-white/10 bg-white/5 text-gray-200 hover:border-emerald-400/40 hover:bg-white/10'
+                  ? 'border-gold bg-gold text-ink'
+                  : 'border-pitch-600 bg-pitch-700 text-chalk hover:border-gold/60'
               }`}
             >
               {item.label}
@@ -322,7 +322,7 @@ export function PredictionForm({
         })}
       </div>
 
-      <textarea value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why this pick? (optional)" placeholder="Optional: explain your pick in one sentence..." className="input-game mt-4 min-h-24 w-full rounded-2xl border border-white/10 bg-gray-950 px-4 py-3 text-sm" />
+      <textarea value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why this pick? (optional)" placeholder="Optional: explain your pick in one sentence..." className="input-game mt-4 min-h-24 w-full rounded-2xl border-2 border-pitch-600 bg-pitch-950 px-4 py-3 text-sm text-chalk placeholder:text-pitch-400" />
 
       <div className="mt-4 flex flex-wrap gap-3">
         <button disabled={loading || advanceMissing} onClick={submitPrediction} className="btn btn-primary px-6 py-3">
@@ -338,20 +338,20 @@ export function PredictionForm({
       </div>
 
       {message && <p className="mt-4 animate-slide-up text-sm text-gray-300">{message}</p>}
-      {aiVerdict && <div className="mt-4 animate-pop-in rounded-3xl border border-emerald-400/30 bg-emerald-400/10 p-4"><p className="text-sm font-bold text-emerald-200">AI Verdict</p><p className="mt-2 text-gray-100">{aiVerdict}</p></div>}
-      {aiRoast && <div className="mt-4 animate-pop-in rounded-3xl border border-pink-400/30 bg-pink-400/10 p-4"><p className="text-sm font-bold text-pink-200">Roast Mode</p><p className="mt-2 text-gray-100">{aiRoast}</p></div>}
+      {aiVerdict && <div className="mt-4 animate-pop-in rounded-2xl bg-pitch-700 p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-gold">AI verdict</p><p className="mt-1.5 text-chalk">{aiVerdict}</p></div>}
+      {aiRoast && <div className="mt-4 animate-pop-in rounded-2xl bg-pitch-700 p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-coral">Roast</p><p className="mt-1.5 text-chalk">{aiRoast}</p></div>}
 
       {saved && (
-        <div className="mt-5 animate-slide-up rounded-3xl border border-emerald-300/25 bg-emerald-400/[0.07] p-4">
-          <p className="flex items-center gap-2 text-sm font-black text-emerald-100">
+        <div className="mt-5 animate-slide-up rounded-2xl bg-pitch-700 p-4">
+          <p className="flex items-center gap-2 text-sm font-extrabold text-gold">
             <Sparkles size={16} /> What next?
           </p>
-          <p className="mt-1 text-sm text-gray-300">
+          <p className="mt-1 text-sm text-pitch-200">
             {nextMatch
               ? `Keep the loop moving with ${nextMatch.home_team.name} vs ${nextMatch.away_team.name}.`
               : 'Your pick is saved. Check your list or browse the match schedule.'}
           </p>
-          <div className="mt-4 flex flex-wrap gap-3 border-t border-white/10 pt-4">
+          <div className="mt-4 flex flex-wrap gap-3">
             <Link href={nextMatch ? `/matches/${nextMatch.id}` : '/matches'} className="btn btn-primary px-5 py-3">
               {nextMatch ? 'Predict next match' : 'Pick another match'}
               <ArrowRight size={18} />
@@ -386,11 +386,11 @@ function ScoreStepper({
 
   return (
     <div className="space-y-2">
-      <span className="flex min-w-0 items-center gap-2 text-sm text-gray-300">
+      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-pitch-200">
         <TeamBadge team={team} size="sm" />
         <span className="truncate">{label}</span>
       </span>
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-gray-950 p-2">
+      <div className="flex items-center justify-between gap-2 rounded-2xl bg-pitch-950 p-2">
         <button
           type="button"
           aria-label={`Decrease ${label} score`}
@@ -400,7 +400,7 @@ function ScoreStepper({
         >
           −
         </button>
-        <span key={value} className="animate-pop min-w-[1.5ch] text-center text-4xl font-black tabular-nums">{value}</span>
+        <span key={value} className="animate-pop min-w-[1.5ch] text-center font-display text-5xl font-extrabold tabular-nums">{value}</span>
         <button
           type="button"
           aria-label={`Increase ${label} score`}

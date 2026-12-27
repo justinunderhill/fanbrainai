@@ -88,11 +88,11 @@ export function scorePrediction(input: ScoreInput) {
  * pick a matching colour.
  */
 export function pointsBadge(points: number) {
-  if (points >= 5) return { label: '+5 · Exact score', tone: 'exact', cls: 'border-emerald-400/40 bg-emerald-400/15 text-emerald-200' } as const;
-  if (points === 4) return { label: '+4 · Right result and margin', tone: 'result', cls: 'border-amber-400/40 bg-amber-400/15 text-amber-200' } as const;
-  if (points === 3) return { label: '+3 · Right result', tone: 'result', cls: 'border-amber-400/40 bg-amber-400/15 text-amber-200' } as const;
-  if (points === 1) return { label: '+1 · One score right', tone: 'partial', cls: 'border-sky-400/40 bg-sky-400/15 text-sky-200' } as const;
-  return { label: '0 pts', tone: 'none', cls: 'border-white/15 bg-white/5 text-gray-400' } as const;
+  if (points >= 5) return { label: '+5 · Exact score', tone: 'exact', cls: 'border-gold bg-gold text-ink' } as const;
+  if (points === 4) return { label: '+4 · Right result and margin', tone: 'result', cls: 'border-pitch-300 bg-pitch-300 text-ink' } as const;
+  if (points === 3) return { label: '+3 · Right result', tone: 'result', cls: 'border-pitch-300 bg-pitch-300 text-ink' } as const;
+  if (points === 1) return { label: '+1 · One score right', tone: 'partial', cls: 'border-pitch-500 bg-pitch-600 text-chalk' } as const;
+  return { label: '0 pts', tone: 'none', cls: 'border-pitch-600 bg-pitch-900 text-pitch-300' } as const;
 }
 
 /** A pick "called it" when it got the result right (3+ points under either rules). */

@@ -94,3 +94,71 @@ export function shortTeamName(name: string): string {
   const trimmed = name.replace(/^(AFC|FC)\s+/, '').replace(/\s+(AFC|FC|CF)$/, '').trim();
   return SHORT_TEAM_NAMES[trimmed] ?? trimmed;
 }
+
+/** Short competition name for chips and row labels, from its code (PL2026 -> Premier League). */
+export function competitionLabel(code: string | undefined, name = ''): string {
+  const family = (code ?? '').replace(/\d+$/, '');
+  if (family === 'PL') return 'Premier League';
+  if (family === 'CL') return 'Champions League';
+  if (family === 'PSL') return 'PSL';
+  if (family === 'WC') return 'World Cup';
+  return name;
+}
+
+/**
+ * Human stage text. Provider codes that slipped through unlabelled
+ * (e.g. REGULAR_SEASON) are turned into words rather than shown raw.
+ */
+export function stageLabel(stage: string | null | undefined): string {
+  if (!stage) return '';
+  if (!/^[A-Z0-9_]+$/.test(stage)) return stage;
+  const words = stage.toLowerCase().split('_').filter(Boolean).join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const dayKeyFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' });
+const dayHeadingFormatter = new Intl.DateTimeFormat('en-ZA', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'Africa/Johannesburg',
+});
+const timeFormatter = new Intl.DateTimeFormat('en-ZA', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+  timeZone: 'Africa/Johannesburg',
+});
+
+/** Kickoff time of day in SAST, e.g. 21:30. */
+export function kickoffTime(input: string): string {
+  return timeFormatter.format(new Date(input));
+}
+
+/** SAST calendar day (YYYY-MM-DD) of an instant. */
+export function sastDay(input: string | number | Date): string {
+  return dayKeyFormatter.format(new Date(input));
+}
+
+/** "Today", "Tomorrow", "Yesterday" or "Tuesday 29 December", in SAST. */
+export function dayHeading(day: string, now: number): string {
+  const today = sastDay(now);
+  const offset = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (offset === 0) return 'Today';
+  if (offset === 1) return 'Tomorrow';
+  if (offset === -1) return 'Yesterday';
+  return dayHeadingFormatter.format(new Date(`${day}T12:00:00+02:00`));
+}
+
+/** Group items by SAST day, keeping their order. */
+export function groupByDay<T>(items: T[], kickoff: (item: T) => string): { day: string; items: T[] }[] {
+  const groups: { day: string; items: T[] }[] = [];
+  for (const item of items) {
+    const day = sastDay(kickoff(item));
+    const last = groups.at(-1);
+    if (last && last.day === day) last.items.push(item);
+    else groups.push({ day, items: [item] });
+  }
+  return groups;
+}
+

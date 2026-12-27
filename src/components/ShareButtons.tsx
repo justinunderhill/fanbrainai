@@ -15,7 +15,6 @@ export function ShareButtons({
   title,
   heading,
   blurb,
-  tone = 'emerald',
   showImage = true,
 }: {
   /** Relative path on the canonical site, e.g. `/r/<token>` or `/leaderboard`. */
@@ -28,6 +27,7 @@ export function ShareButtons({
   heading: string;
   /** Supporting line under the heading. */
   blurb: string;
+  /** No longer changes the colours (one share card everywhere); kept so existing callers compile. */
   tone?: 'emerald' | 'amber';
   /** Whether to offer the "Share/Save image" button — only paths with an `/og` route have one. */
   showImage?: boolean;
@@ -118,20 +118,15 @@ export function ShareButtons({
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`;
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
 
-  const toneCls =
-    tone === 'amber'
-      ? 'border-amber-300/25 bg-amber-300/[0.06] text-amber-100'
-      : 'border-emerald-300/25 bg-emerald-300/[0.06] text-emerald-100';
-
   return (
-    <div className={`rounded-3xl border p-5 ${toneCls}`}>
-      <p className="text-sm font-black">{heading}</p>
-      <p className="mt-1 text-sm text-gray-300">{blurb}</p>
+    <div className="rounded-3xl bg-pitch-800 p-4 text-chalk sm:p-5">
+      <p className="font-extrabold">{heading}</p>
+      <p className="mt-1 text-sm text-pitch-200">{blurb}</p>
 
       {/* Read-only link with inline copy — the clean, expected pattern. */}
-      <div className="mt-4 flex items-center gap-2 rounded-full border border-white/10 bg-gray-950/60 py-1.5 pl-4 pr-1.5">
-        <Link2 size={16} className="shrink-0 text-gray-400" />
-        <span className="flex-1 truncate text-sm text-gray-300">{base ? shareUrl : path}</span>
+      <div className="mt-4 flex items-center gap-2 rounded-2xl bg-pitch-950 py-1.5 pl-4 pr-1.5">
+        <Link2 size={16} className="shrink-0 text-pitch-300" aria-hidden="true" />
+        <span className="flex-1 truncate text-sm text-pitch-200">{base ? shareUrl : path}</span>
         <button onClick={copyLink} className="btn btn-primary shrink-0 px-4 py-2 text-sm">
           {copied ? <Check size={16} /> : <Copy size={16} />}
           {copied ? 'Copied' : 'Copy'}
@@ -149,7 +144,7 @@ export function ShareButtons({
           each network's colour) make the targets scannable at a glance. */}
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <ShareLink href={tweetUrl} label="X">
-          <XIcon className="text-white" />
+          <XIcon className="text-chalk" />
         </ShareLink>
         <ShareLink href={facebookUrl} label="Facebook">
           <FacebookIcon className="text-[#1877F2]" />
@@ -166,7 +161,7 @@ export function ShareButtons({
             href={`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${shareText} ${shareUrl}`)}`}
             label="Email"
           >
-            <Mail size={16} className="text-gray-300" />
+            <Mail size={16} className="text-chalk" />
           </ShareLink>
         )}
       </div>

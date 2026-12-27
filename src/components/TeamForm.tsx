@@ -1,11 +1,12 @@
 import { TeamBadge } from '@/components/TeamBadge';
+import { stageLabel } from '@/lib/utils';
 import type { Team } from '@/lib/types';
 import type { FormResult, TeamForm as TeamFormData } from '@/lib/team-form';
 
 const RESULT_STYLES: Record<FormResult, string> = {
-  W: 'bg-emerald-400/90 text-gray-950',
-  D: 'bg-amber-300/90 text-gray-950',
-  L: 'bg-rose-500/90 text-white',
+  W: 'bg-gold text-ink',
+  D: 'bg-pitch-300 text-ink',
+  L: 'bg-pitch-950 text-pitch-200',
 };
 
 function FormPill({ result }: { result: FormResult }) {
@@ -29,7 +30,7 @@ function TeamFormCard({ team, form }: { team: Team; form: TeamFormData }) {
   const played = form.matches.length;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+    <div className="rounded-2xl bg-pitch-700 p-4">
       <div className="flex items-center gap-2">
         <TeamBadge team={team} size="sm" />
         <span className="min-w-0 flex-1 truncate text-sm font-black">{team.name}</span>
@@ -67,7 +68,7 @@ function TeamFormCard({ team, form }: { team: Team; form: TeamFormData }) {
                   size="sm"
                 />
                 <span className="min-w-0 flex-1 truncate">{m.opponent.name}</span>
-                <span className="hidden shrink-0 text-gray-500 sm:inline">{m.stage}</span>
+                <span className="hidden shrink-0 text-gray-500 sm:inline">{stageLabel(m.stage)}</span>
               </li>
             ))}
           </ul>
@@ -96,9 +97,9 @@ export function TeamFormPanel({
   if (homeForm.matches.length === 0 && awayForm.matches.length === 0) return null;
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-      <h2 className="mb-1 text-xl font-black">Recent form</h2>
-      <p className="mb-4 text-sm text-gray-400">How each side has played so far — a quick gut-check for your scoreline.</p>
+    <section className="rounded-3xl bg-pitch-800 p-4 sm:p-5">
+      <h2 className="mb-1 font-display text-2xl font-extrabold uppercase leading-none">Recent form</h2>
+      <p className="mb-4 text-sm text-pitch-200">How each side has played lately. A quick gut-check for your scoreline.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <TeamFormCard team={homeTeam} form={homeForm} />
         <TeamFormCard team={awayTeam} form={awayForm} />

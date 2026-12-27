@@ -43,7 +43,15 @@ const STAGE_LABELS: Record<string, string> = {
   SEMI_FINALS: 'Semi-final',
   THIRD_PLACE: 'Third-place playoff',
   FINAL: 'Final',
+  PLAYOFFS: 'Knockout play-offs',
 };
+
+/** League-style stages read better with the matchday: "Matchday 18", "League phase, matchday 7". */
+function stageText(stage: string, matchday: number | null | undefined): string {
+  if (stage === 'REGULAR_SEASON') return matchday ? `Matchday ${matchday}` : 'League';
+  if (stage === 'LEAGUE_STAGE') return matchday ? `League phase, matchday ${matchday}` : 'League phase';
+  return STAGE_LABELS[stage] ?? stage;
+}
 
 // Explicit allowlist of football-data stage codes that are knockout ties (a
 // level scoreline needs a penalty-shootout winner). Anything not listed here
@@ -167,7 +175,7 @@ export async function buildUpserts(token: string, competition: CompetitionRef): 
       away_team_id: teamUuid(m.awayTeam.id),
       kickoff_time: m.utcDate,
       venue: m.venue ?? null,
-      stage: STAGE_LABELS[m.stage] ?? m.stage,
+      stage: stageText(m.stage, m.matchday),
       is_knockout: KNOCKOUT_STAGE_CODES.has(m.stage),
       status,
       home_score: status === 'final' || status === 'live' ? home : null,
