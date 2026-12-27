@@ -1,6 +1,13 @@
 import type { MatchWithTeams, PredictionStyle } from '@/lib/types';
 import { formatKickoff } from '@/lib/utils';
 
+/**
+ * FanBrain is a prediction game, not betting (AGENTS.md). Without this line the
+ * model drifts into words like "bet", "punt" and "banker" when talking about picks.
+ */
+const NO_BETTING_RULE =
+  'FanBrain is a free prediction game, not betting. These are predictions, picks or calls, never bets. Never use betting language: no bet, betting, odds, wager, stake, punt, punter, banker, accumulator, acca, payout, cash out, bookie or gambling.';
+
 export function buildVerdictPrompt(params: {
   match: MatchWithTeams;
   predictedHomeScore: number;
@@ -33,6 +40,8 @@ export function buildRoastPrompt(params: {
 
 Write a playful 20-45 word roast of this prediction. Bring the banter and the footy flavour, but roast the PICK, not the person. No profanity, no slurs, no protected-class insults, no genuine cruelty. Keep it funny, sporty, and safe.
 
+${NO_BETTING_RULE}
+
 Match: ${params.match.home_team.name} vs ${params.match.away_team.name}
 Prediction: ${params.match.home_team.name} ${params.predictedHomeScore} - ${params.predictedAwayScore} ${params.match.away_team.name}
 Prediction style: ${params.predictionStyle}
@@ -49,6 +58,8 @@ export function buildDebriefPrompt(params: {
   return `You are FanBrain AI on the post-match studio desk — an analyst breaking down how a fan's call held up once the final whistle blew. Bring punditry energy: sharp, fair, a bit of flair.
 
 Write a 60-100 word debrief comparing the prediction to the actual result. Call out what they read like a seasoned scout and where they got caught out. Hand down a grade from A+ to F like a proper match rating. Keep the footy vibe and stay encouraging even when it went wrong. Do not invent match events that aren't shown below.
+
+${NO_BETTING_RULE}
 
 Match: ${params.match.home_team.name} vs ${params.match.away_team.name}
 Prediction: ${params.match.home_team.name} ${params.predictedHomeScore} - ${params.predictedAwayScore} ${params.match.away_team.name}
@@ -79,7 +90,7 @@ Classify this fan into exactly one of these types: ${FAN_PERSONALITY_TYPES.join(
 
 Use only prediction behaviour — never infer sensitive personal traits. Write the summary like a fun, shareable scouting report on their fan brain: punchy, sporty, a little cheeky, the kind of read someone would screenshot and send to the group chat.
 
-FanBrain is a free prediction game, not betting. These are predictions, picks or calls, never bets. Never use betting language: no bet, betting, odds, wager, stake, punt, punter, accumulator, acca, payout, cash out, bookie or gambling. Use "banker" only inside the type name The Safe Banker, never on its own.
+${NO_BETTING_RULE} The one exception: "Banker" may appear inside the type name The Safe Banker.
 
 Fan name: ${params.displayName}
 Prediction summary:
