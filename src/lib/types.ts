@@ -49,6 +49,8 @@ export type Prediction = {
   prediction_style: PredictionStyle;
   user_reason: string | null;
   points_awarded: number;
+  /** Extra points from a Weekly Six Big Call (migration 0015). */
+  bonus_points?: number;
   ai_verdict: string | null;
   ai_roast: string | null;
   ai_debrief: string | null;

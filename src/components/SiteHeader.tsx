@@ -49,7 +49,7 @@ export function SiteHeader() {
         {/* Desktop nav */}
         <nav className="hidden items-center gap-4 text-sm font-semibold text-pitch-200 md:flex">
           {NAV_LINKS.map((link) => {
-            const active = link.href === '/' ? pathname === '/' : pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const active = link.href === '/' ? pathname === '/' : pathname === link.href || pathname.startsWith(`${link.href}/`) || (link.href === '/tables' && pathname === '/leaderboard');
             return (
               <Link
                 key={link.href}

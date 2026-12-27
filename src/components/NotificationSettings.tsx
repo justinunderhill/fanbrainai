@@ -81,15 +81,15 @@ export function NotificationSettings() {
     }
   }
 
-  const wrap = 'rounded-3xl border border-white/10 bg-white/[0.03] p-5';
+  const wrap = 'rounded-3xl bg-pitch-800 p-5';
 
   // iOS Safari only exposes the Push API inside the installed PWA.
   if (env.isIOS && !env.isStandalone && !env.supported) {
     return (
       <section className={wrap}>
-        <p className="flex items-center gap-2 text-sm font-black text-sky-200"><Smartphone size={16} /> Notifications on iPhone/iPad</p>
-        <p className="mt-2 text-sm text-gray-300">
-          To get result alerts on iOS, add FanBrain to your home screen first: tap the <Share size={14} className="inline align-text-bottom" /> Share button in Safari, then <span className="font-bold text-white">Add to Home Screen</span>. Open the app from there and you&apos;ll be able to turn alerts on.
+        <p className="flex items-center gap-2 text-sm font-black text-pitch-200"><Smartphone size={16} /> Notifications on iPhone/iPad</p>
+        <p className="mt-2 text-sm text-pitch-200">
+          To get result alerts on iOS, add FanBrain to your home screen first: tap the <Share size={14} className="inline align-text-bottom" /> Share button in Safari, then <span className="font-bold text-chalk">Add to Home Screen</span>. Open the app from there and you&apos;ll be able to turn alerts on.
         </p>
       </section>
     );
@@ -98,16 +98,16 @@ export function NotificationSettings() {
   if (!env.supported) {
     return (
       <section className={wrap}>
-        <p className="flex items-center gap-2 text-sm font-black text-gray-300"><BellOff size={16} /> Notifications</p>
-        <p className="mt-2 text-sm text-gray-400">This browser doesn&apos;t support web push notifications.</p>
+        <p className="flex items-center gap-2 text-sm font-black text-pitch-200"><BellOff size={16} /> Notifications</p>
+        <p className="mt-2 text-sm text-pitch-300">This browser doesn&apos;t support web push notifications.</p>
       </section>
     );
   }
 
   return (
     <section className={wrap}>
-      <p className="flex items-center gap-2 text-sm font-black text-sky-200"><Bell size={16} /> Result notifications</p>
-      <p className="mt-1 text-sm text-gray-400">A ping when your predicted matches finish, plus a nudge before kickoffs you haven&apos;t called.</p>
+      <p className="flex items-center gap-2 text-sm font-black text-pitch-200"><Bell size={16} /> Result notifications</p>
+      <p className="mt-1 text-sm text-pitch-300">A ping when your predicted matches finish, plus a nudge before kickoffs you haven&apos;t called.</p>
 
       <div className="mt-4 flex flex-wrap gap-3">
         {env.permission === 'granted' ? (
@@ -116,7 +116,7 @@ export function NotificationSettings() {
             {busy ? 'Sending...' : 'Send test notification'}
           </button>
         ) : env.permission === 'denied' ? (
-          <p className="text-sm text-amber-200">Notifications are blocked for this site. Re-enable them in your browser settings, then reload.</p>
+          <p className="text-sm text-gold">Notifications are blocked for this site. Re-enable them in your browser settings, then reload.</p>
         ) : (
           <button onClick={enable} disabled={busy} className="btn btn-primary px-5 py-3">
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />}
@@ -126,8 +126,8 @@ export function NotificationSettings() {
       </div>
 
       {status && (
-        <p className="mt-3 flex items-start gap-2 text-sm text-gray-300">
-          <Check size={15} className="mt-0.5 shrink-0 text-emerald-300" /> {status}
+        <p className="mt-3 flex items-start gap-2 text-sm text-pitch-200">
+          <Check size={15} className="mt-0.5 shrink-0 text-gold" /> {status}
         </p>
       )}
     </section>

@@ -1,16 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Medal, Sparkles, Trophy } from 'lucide-react';
 import { CollapsibleShare } from '@/components/CollapsibleShare';
 import { CompetitionFilter } from '@/components/CompetitionFilter';
 import { SetupNotice } from '@/components/SetupNotice';
-import { YourRank } from '@/components/YourRank';
-import { getCompetitions, getLeaderboard, getLiveCompetitionIds, type LeaderboardRow } from '@/lib/data/public';
-import { rankTone } from '@/lib/rank-tone';
+import { StandingsView } from '@/components/StandingsView';
+import { getCompetitions, getLeaderboard, getLiveCompetitionIds } from '@/lib/data/public';
 import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 import { createClient } from '@/lib/supabase/server';
-import type { Competition } from '@/lib/types';
+import { fromLeaderboard } from '@/lib/tables';
 
 const title = 'Leaderboard · FanBrain AI';
 const description = 'These are the sharpest football fan brains. Can you out-predict them?';
@@ -23,186 +21,72 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title, description, images: ['/leaderboard/og'] },
 };
 
-type Row = LeaderboardRow;
-
-const SHOWN_ROWS = 50;
-
 export default async function LeaderboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ competition?: string }>;
 }) {
+  if (!hasSupabasePublicEnv()) return <SetupNotice />;
+
   const { competition: selectedCode } = await searchParams;
-  const supabaseConfigured = hasSupabasePublicEnv();
-  let standings: Row[] = [];
-  let me: { rank: number | null; row: Row } | null = null;
-  let competitions: Competition[] = [];
-  let liveCompetitionIds = new Set<string>();
+  const supabase = await createClient();
+  const [competitions, userId, liveIds] = await Promise.all([getCompetitions(), getAuthUserId(supabase), getLiveCompetitionIds()]);
 
-  if (supabaseConfigured) {
-    const supabase = await createClient();
-    const [allCompetitions, userId, liveIds] = await Promise.all([
-      getCompetitions(),
-      getAuthUserId(supabase),
-      getLiveCompetitionIds(),
-    ]);
-    competitions = allCompetitions;
-    liveCompetitionIds = new Set(liveIds);
-
-    // Default (no selection) scopes to active competitions only, so a retired
-    // tournament's points don't linger on "the" leaderboard forever — an
-    // explicit ?competition= code (including an archived one) always wins.
-    const selected = selectedCode ? competitions.find((c) => c.code === selectedCode) : undefined;
-
-    // One full-ordering fetch covers the top-50 display, "my" row, and "my"
-    // rank (which can sit outside the top 50). Cached: it's the same for everyone.
-    standings = await getLeaderboard(selected?.id ?? null);
-
-    if (userId) {
-      const index = standings.findIndex((r) => r.user_id === userId);
-      if (index >= 0) me = { rank: index + 1, row: standings[index] };
-    }
-  }
-  const rows = standings.slice(0, SHOWN_ROWS);
-  const podium = rows.slice(0, 3);
+  // Default (no selection) scopes to active competitions only, so a retired
+  // tournament's points don't linger on the board; an explicit ?competition=
+  // code (including an archived one) always wins.
+  const selected = selectedCode ? competitions.find((c) => c.code === selectedCode) : undefined;
+  // One cached, full-ordering fetch covers the list and "my" rank, which can sit outside the top 50.
+  const standings = await getLeaderboard(selected?.id ?? null);
+  const rows = fromLeaderboard(standings);
+  const picks = standings.reduce((sum, row) => sum + row.total_predictions, 0);
 
   return (
-    <div className="space-y-6">
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-2xl">
-            <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-amber-300/12 px-4 py-2 text-sm font-bold text-amber-100">
-              <Trophy size={16} /> Fan standings
+    <div className="mx-auto max-w-xl">
+      <p className="text-sm font-semibold text-pitch-300">
+        All time · {standings.length} {standings.length === 1 ? 'fan' : 'fans'} · {picks} picks
+      </p>
+      <h1 className="mt-1 font-display text-5xl font-extrabold uppercase leading-none">Tables</h1>
+      <StandingsView
+        view="all"
+        rows={rows}
+        userId={userId}
+        tabs={[
+          { label: 'This round', href: '/tables', active: false },
+          { label: 'Season', href: '/tables?view=season', active: false },
+          { label: 'All time', href: '/leaderboard', active: true },
+        ]}
+        filters={
+          competitions.length > 0 ? (
+            <CompetitionFilter
+              competitions={competitions}
+              selectedCode={selectedCode ?? null}
+              basePath="/leaderboard"
+              allLabel="All active"
+              liveCompetitionIds={new Set(liveIds)}
+            />
+          ) : undefined
+        }
+        empty={{ title: 'No points on the board yet.', body: 'The board fills in once the first predictions are scored.', cta: { label: 'Predict a match', href: '/matches' } }}
+        footer={
+          <div className="flex flex-col items-center gap-3">
+            <p>
+              Every pick counts here. Points are worked out by the scoring rules; the AI talks, it doesn&apos;t score.{' '}
+              <Link href="/leagues" className="font-semibold text-gold underline-offset-2 hover:underline">
+                Your private leagues
+              </Link>
             </p>
-            <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Leaderboard</h1>
-            <p className="mt-3 text-gray-200">Points are deterministic. AI gets to talk. It does not get to score.</p>
-            <Link href="/leagues" className="mt-3 inline-block text-sm font-bold text-emerald-300 underline-offset-2 hover:underline">
-              Your private leagues
-            </Link>
-            <Link href="/tables" className="ml-4 mt-3 inline-block text-sm font-bold text-emerald-300 underline-offset-2 hover:underline">
-              Weekly Six tables
-            </Link>
             <CollapsibleShare
-              className="mt-4"
-              buttonLabel="Share the leaderboard"
+              buttonLabel="Share the board"
               path="/leaderboard"
               title="FanBrain leaderboard"
-              heading="Share the leaderboard"
-              blurb="Challenge your group chat to climb the board."
-              shareText="These are the sharpest football fan brains on FanBrain — think you can beat them?"
-              tone="amber"
+              heading="Share the board"
+              blurb="Challenge your group chat to climb it."
+              shareText="These are the sharpest football fan brains on FanBrain. Think you can beat them?"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2 rounded-3xl border border-white/10 bg-gray-950/60 p-3 backdrop-blur">
-            <Stat label="Fans" value={standings.length} />
-            <Stat label="Picks" value={standings.reduce((sum, row) => sum + row.total_predictions, 0)} />
-            <Stat label="Exact" value={standings.reduce((sum, row) => sum + row.exact_scores, 0)} />
-          </div>
-        </div>
-      </section>
-
-      {!supabaseConfigured && <SetupNotice />}
-
-      {competitions.length > 0 && (
-        <CompetitionFilter
-          competitions={competitions}
-          selectedCode={selectedCode ?? null}
-          basePath="/leaderboard"
-          allLabel="All active"
-          liveCompetitionIds={liveCompetitionIds}
-        />
-      )}
-
-      {me && (
-        <YourRank
-          rank={me.rank}
-          totalPoints={me.row.total_points}
-          displayName={me.row.display_name ?? 'You'}
-        />
-      )}
-
-      {podium.length > 0 && (
-        <section className="grid gap-3 md:grid-cols-3">
-          {podium.map((row, index) => (
-            <div key={row.user_id} className={`relative overflow-hidden rounded-3xl border p-5 ${rankTone(index, { glow: true })}`}>
-              <span className="field-arc pointer-events-none absolute inset-x-4 top-0 h-16 opacity-60" />
-              <div className="relative flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-wide opacity-75">Rank {index + 1}</p>
-                  <h2 className="mt-2 truncate text-xl font-black text-white">{row.display_name ?? 'Anonymous fan'}</h2>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-gray-950/45 p-3">
-                  {index === 0 ? <Trophy size={22} /> : <Medal size={22} />}
-                </div>
-              </div>
-              <div className="relative mt-5 flex items-end justify-between gap-3">
-                <div>
-                  <p className="text-4xl font-black tabular-nums text-white">{row.total_points}</p>
-                  <p className="text-sm opacity-75">points</p>
-                </div>
-                <div className="text-right text-sm opacity-80">
-                  <p>{row.exact_scores} exact</p>
-                  <p>{row.correct_outcomes} outcomes</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {rows.length === 0 ? (
-        <div className="rounded-3xl border border-white/10 bg-gray-950/45 p-10 text-center shadow-glow">
-          <Sparkles className="mx-auto text-amber-200" size={28} />
-          <p className="mt-3 font-bold text-white">No points on the board yet.</p>
-          <p className="mt-1 text-sm text-gray-400">
-            The table lights up once the first predictions are scored. Be the first to get on it.
-          </p>
-          <Link href="/matches" className="btn btn-primary mt-5 px-6 py-3">Predict a match</Link>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-3xl border border-white/10 bg-gray-950/45 shadow-glow">
-          <div className="overflow-x-auto">
-            <table className="min-w-[680px] w-full text-left text-sm">
-              <thead className="bg-white/5 text-gray-300">
-                <tr>
-                  <th className="px-4 py-3">#</th>
-                  <th className="px-4 py-3">Fan</th>
-                  <th className="px-4 py-3">Points</th>
-                  <th className="px-4 py-3">Exact</th>
-                  <th className="px-4 py-3">Outcomes</th>
-                  <th className="px-4 py-3">Picks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  <tr key={row.user_id} className="border-t border-white/10 transition-colors hover:bg-white/[0.04]">
-                    <td className="px-4 py-4">
-                      <span className={`inline-flex h-9 w-9 items-center justify-center rounded-full border font-black ${rankTone(index, { glow: true })}`}>
-                        {index + 1}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 font-bold text-white">{row.display_name ?? 'Anonymous fan'}</td>
-                    <td className="px-4 py-4 font-black text-emerald-300">{row.total_points}</td>
-                    <td className="px-4 py-4">{row.exact_scores}</td>
-                    <td className="px-4 py-4">{row.correct_outcomes}</td>
-                    <td className="px-4 py-4">{row.total_predictions}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="min-w-20 text-center">
-      <p className="text-2xl font-black tabular-nums text-white">{value}</p>
-      <p className="text-xs font-bold uppercase tracking-wide text-gray-400">{label}</p>
+        }
+      />
     </div>
   );
 }

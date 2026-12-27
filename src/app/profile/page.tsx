@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BrainCircuit, Flame, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
+import { Flame, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { GenerateProfileButton } from '@/components/GenerateProfileButton';
 import { ShareProfileButton } from '@/components/ShareProfileButton';
 import { FanProfileTraits } from '@/components/FanProfileTraits';
@@ -33,17 +33,12 @@ export default async function ProfilePage() {
 
   if (!userId) {
     return (
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="relative max-w-2xl">
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-emerald-300/12 px-4 py-2 text-sm font-bold text-emerald-100">
-            <BrainCircuit size={16} /> Fan identity
-          </p>
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Your FanBrain profile</h1>
-          <p className="mt-3 text-gray-200">Sign in and make at least five predictions to unlock your AI fan personality.</p>
-          <Link href="/auth?next=/profile" className="btn btn-primary mt-6 px-6 py-3">Sign in</Link>
-        </div>
-      </section>
+      <div className="mx-auto max-w-xl rounded-3xl bg-pitch-800 p-6">
+        <p className="text-sm font-semibold text-pitch-300">Your fan identity</p>
+        <h1 className="mt-1 font-display text-5xl font-extrabold uppercase leading-none">Profile</h1>
+        <p className="mt-3 text-pitch-200">Sign in and make five predictions to unlock your AI fan personality.</p>
+        <Link href="/auth?next=/profile" className="btn btn-primary mt-5 px-6 py-3">Sign in</Link>
+      </div>
     );
   }
 
@@ -97,81 +92,65 @@ export default async function ProfilePage() {
     : null;
 
   return (
-    <div className="space-y-6">
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="relative max-w-2xl">
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-emerald-300/12 px-4 py-2 text-sm font-bold text-emerald-100">
-            <BrainCircuit size={16} /> Fan identity
+    <div className="mx-auto flex max-w-xl flex-col gap-4">
+      <div>
+        <p className="text-sm font-semibold text-pitch-300">{userRow?.display_name ?? 'Your fan identity'}</p>
+        <h1 className="mt-1 font-display text-5xl font-extrabold uppercase leading-none">Profile</h1>
+        {streak.current >= 2 && (
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-gold px-3 py-1.5 text-sm font-bold text-ink">
+            <Flame size={16} aria-hidden="true" /> {streak.current} right results in a row
+            {streak.best > streak.current && <span className="opacity-75">· best {streak.best}</span>}
           </p>
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Your FanBrain profile</h1>
-          <p className="mt-3 text-gray-200">A personality read built from your prediction behaviour, not personal attributes.</p>
-          {streak.current >= 2 && (
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-orange-400/40 bg-orange-400/12 px-4 py-2 text-sm font-bold text-orange-200">
-              <Flame size={16} /> {streak.current} correct calls in a row
-              {streak.best > streak.current && <span className="text-orange-100/70">· best {streak.best}</span>}
-            </p>
-          )}
-        </div>
-      </section>
-
-      <NextActionCard action={nextAction} />
-
-      <Link
-        href="/clubs"
-        className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-gray-950/45 px-5 py-4 hover:bg-white/[0.04]"
-      >
-        <span>
-          <span className="block font-bold text-white">Your clubs</span>
-          <span className="block text-sm text-gray-400">Pick or change your PSL and Premier League clubs.</span>
-        </span>
-        <span className="text-sm font-bold text-emerald-300">Change</span>
-      </Link>
-
-      <NotificationSettings />
+        )}
+      </div>
 
       {!profile ? (
-        <section className="card-gradient relative overflow-hidden rounded-3xl border border-white/10 p-6 shadow-glow">
-          <span className="field-arc pointer-events-none absolute inset-x-5 top-0 h-20 opacity-60" />
-          <div className="relative max-w-xl">
-            <Sparkles className="mb-4 text-amber-200" size={28} />
-            <h2 className="text-2xl font-black">Personality pending</h2>
-            <p className="mt-3 text-gray-300">No AI profile yet. Reach five predictions, then generate your profile.</p>
-          </div>
+        <section className="rounded-3xl bg-pitch-800 p-5">
+          <Sparkles className="mb-3 text-gold" size={26} aria-hidden="true" />
+          <h2 className="font-display text-3xl font-extrabold uppercase leading-none">Personality pending</h2>
+          <p className="mt-2 text-pitch-200">
+            Your AI fan type is built from how you predict, not who you are. Make five picks, then generate it.
+          </p>
           <GenerateProfileButton userId={userId} displayName={userRow?.display_name} />
         </section>
       ) : (
         <>
-        <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="card-gradient relative overflow-hidden rounded-3xl border border-white/10 p-6 shadow-glow">
-            <span className="field-arc pointer-events-none absolute inset-x-5 top-0 h-20 opacity-60" />
-            <div className="relative">
-              <div className="mb-5 flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-wide text-amber-200">AI fan type</p>
-                  <h2 className="mt-2 text-3xl font-black text-white">{profile.personality_type}</h2>
-                </div>
-                <div className="rounded-3xl border border-emerald-300/30 bg-emerald-300/12 p-4 text-emerald-100">
-                  <ShieldCheck size={28} />
-                </div>
+          <section className="rounded-3xl bg-pitch-800 p-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-gold">Your AI fan type</p>
+                <h2 className="mt-1 font-display text-4xl font-extrabold uppercase leading-none">{profile.personality_type}</h2>
               </div>
-              <p className="text-lg leading-8 text-gray-200">{profile.summary}</p>
-              <ShareProfileButton token={profile.share_token} personalityType={profile.personality_type} />
-              <div className="mt-6 rounded-3xl border border-white/10 bg-gray-950/50 p-4">
-                <p className="flex items-center gap-2 text-sm font-bold text-gray-300">
-                  <RefreshCw size={15} className="text-amber-200" />
-                  Made more picks since this was generated?
-                </p>
-                <GenerateProfileButton userId={userId} displayName={userRow?.display_name} hasProfile />
-              </div>
+              <span className="rounded-2xl bg-pitch-700 p-3 text-gold">
+                <ShieldCheck size={26} aria-hidden="true" />
+              </span>
             </div>
-          </div>
-
+            <p className="mt-3 text-chalk">{profile.summary}</p>
+            <ShareProfileButton token={profile.share_token} personalityType={profile.personality_type} />
+            <div className="mt-4 rounded-2xl bg-pitch-700 p-4">
+              <p className="flex items-center gap-2 text-sm font-bold text-pitch-200">
+                <RefreshCw size={15} className="text-gold" aria-hidden="true" />
+                Made more picks since this was generated?
+              </p>
+              <GenerateProfileButton userId={userId} displayName={userRow?.display_name} hasProfile />
+            </div>
+          </section>
           <FanProfileTraits scores={profile} />
-        </section>
-        {recentLean && <ProfileProgression lean={recentLean} />}
+          {recentLean && <ProfileProgression lean={recentLean} />}
         </>
       )}
+
+      <NextActionCard action={nextAction} />
+
+      <h2 className="mt-2 font-display text-2xl font-extrabold uppercase leading-none">Settings</h2>
+      <Link href="/clubs" className="flex min-h-16 items-center justify-between gap-3 rounded-3xl bg-pitch-800 px-5 py-4 hover:bg-pitch-700">
+        <span>
+          <span className="block font-bold">Your clubs</span>
+          <span className="block text-sm text-pitch-300">Pick or change your PSL and Premier League clubs.</span>
+        </span>
+        <span className="text-sm font-bold text-gold">Change</span>
+      </Link>
+      <NotificationSettings />
     </div>
   );
 }

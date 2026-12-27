@@ -22,8 +22,10 @@ export function CollapsibleSection({
   return (
     <div>
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 text-sm font-bold text-gray-300 transition-colors hover:text-white"
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-bold text-pitch-200 transition-colors hover:text-chalk"
       >
         <span>{open ? openLabel ?? label : label}</span>
         <ChevronDown size={16} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />

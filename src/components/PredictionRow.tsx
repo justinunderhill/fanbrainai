@@ -6,7 +6,7 @@ import { SharePredictionButton } from '@/components/SharePredictionButton';
 import { TeamBadge } from '@/components/TeamBadge';
 import { pointsBadge } from '@/lib/scoring';
 import type { MatchWithTeams, Prediction, PredictionStyle } from '@/lib/types';
-import { advancingTeam, formatKickoff } from '@/lib/utils';
+import { advancingTeam, formatKickoff, shortTeamName, stageLabel } from '@/lib/utils';
 
 const STYLE_LABELS: Record<PredictionStyle, string> = {
   head: 'Head says',
@@ -17,93 +17,80 @@ const STYLE_LABELS: Record<PredictionStyle, string> = {
   vibes: 'Vibes only',
 };
 
+/** One of your picks: the match, your score next to the real one, and what it earned. */
 export function PredictionRow({
   prediction,
   match,
   editable,
+  competition,
 }: {
   prediction: Prediction;
   match: MatchWithTeams;
   editable: boolean;
+  competition?: string;
 }) {
   const isFinal = match.status === 'final';
+  const started = isFinal || match.status === 'live';
   const badge = isFinal ? pointsBadge(prediction.points_awarded) : null;
+  const bonus = prediction.bonus_points ?? 0;
   const advance = advancingTeam(prediction.predicted_winner_team_id, match);
+  const sides = [
+    { team: match.home_team, score: match.home_score },
+    { team: match.away_team, score: match.away_score },
+  ];
+  const when =
+    match.status === 'live' ? 'Live' : isFinal ? 'Full time' : match.status === 'postponed' ? 'Postponed' : formatKickoff(match.kickoff_time);
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-      <div className="flex items-center justify-between text-xs uppercase tracking-wide text-gray-400">
-        <span>{match.stage}</span>
-        <span className="rounded-full border border-white/10 px-3 py-1">{match.status}</span>
-      </div>
+    <article className="rounded-2xl bg-pitch-800 p-3.5">
+      <p className="truncate text-xs font-bold text-pitch-300">
+        {[competition, stageLabel(match.stage), when].filter(Boolean).join(' · ')}
+      </p>
 
-      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <div className="min-w-0">
-          <TeamBadge team={match.home_team} size="sm" />
-          <h3 className="truncate font-bold">{match.home_team.name}</h3>
+      <div className="mt-2 flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          {sides.map(({ team, score }) => (
+            <span key={team.id} className="flex items-center gap-2">
+              <TeamBadge team={team} size="sm" />
+              <span className="min-w-0 flex-1 truncate font-semibold">{shortTeamName(team.name)}</span>
+              {started && <span className="w-5 text-right font-display text-xl font-bold tabular-nums">{score ?? 0}</span>}
+            </span>
+          ))}
         </div>
-        <div className="text-center">
-          {isFinal ? (
-            <div className="rounded-2xl bg-white/10 px-4 py-2 text-lg font-black tabular-nums">
-              {match.home_score ?? 0} – {match.away_score ?? 0}
-            </div>
-          ) : (
-            <div className="rounded-2xl bg-white/10 px-4 py-2 text-sm font-black text-gray-300">vs</div>
-          )}
-        </div>
-        <div className="min-w-0 text-right">
-          <div className="ml-auto w-fit">
-            <TeamBadge team={match.away_team} size="sm" />
-          </div>
-          <h3 className="truncate font-bold">{match.away_team.name}</h3>
-        </div>
-      </div>
-
-      <p className="mt-3 text-xs text-gray-500">{formatKickoff(match.kickoff_time)}</p>
-
-      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-gray-500">Your pick</p>
-          <p className="text-2xl font-black tabular-nums text-emerald-300">
-            {prediction.predicted_home_score} – {prediction.predicted_away_score}
+        <div className="w-16 shrink-0 rounded-xl bg-pitch-950 px-2 py-1.5 text-center">
+          <p className="text-[10px] font-extrabold uppercase tracking-wide text-pitch-300">You</p>
+          <p className="font-display text-2xl font-extrabold tabular-nums leading-tight text-gold">
+            {prediction.predicted_home_score}-{prediction.predicted_away_score}
           </p>
         </div>
-        <span className="rounded-full bg-white/5 px-3 py-1 text-sm font-bold text-gray-200">
-          {STYLE_LABELS[prediction.prediction_style]}
-        </span>
-        {advance && (
-          <span className="rounded-full bg-amber-400/15 px-3 py-1 text-sm font-bold text-amber-200">
-            {advance.name} to advance
-          </span>
-        )}
-
-        <div className="ml-auto flex items-center gap-3">
-          {badge && (
-            <span className={`rounded-full border px-3 py-1 text-sm font-bold ${badge.cls}`}>{badge.label}</span>
-          )}
-          {editable ? (
-            <Link href={`/matches/${match.id}`} className="btn btn-ghost px-4 py-2 text-sm">
-              <Pencil size={15} /> Edit
-            </Link>
-          ) : (
-            <Link href={`/matches/${match.id}`} className="nav-link text-sm text-gray-400">
-              View
-            </Link>
-          )}
-        </div>
       </div>
 
-      {prediction.user_reason && (
-        <p className="mt-3 text-sm text-gray-400">&ldquo;{prediction.user_reason}&rdquo;</p>
-      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-bold">
+        {badge && <span className={`rounded-full border px-3 py-1 ${badge.cls}`}>{badge.label}</span>}
+        {bonus > 0 && <span className="rounded-full bg-gold px-3 py-1 text-ink">Big Call +{bonus}</span>}
+        <span className="rounded-full bg-pitch-700 px-3 py-1 text-pitch-200">{STYLE_LABELS[prediction.prediction_style]}</span>
+        {advance && <span className="rounded-full bg-pitch-700 px-3 py-1 text-pitch-200">{shortTeamName(advance.name)} through</span>}
+        <span className="flex-1" />
+        {editable ? (
+          <Link href={`/matches/${match.id}`} className="btn btn-ghost px-4 py-2 text-sm">
+            <Pencil size={15} aria-hidden="true" /> Edit
+          </Link>
+        ) : (
+          <Link href={`/matches/${match.id}`} className="inline-flex min-h-11 items-center px-1 text-sm text-gold underline-offset-2 hover:underline">
+            Match
+          </Link>
+        )}
+      </div>
+
+      {prediction.user_reason && <p className="mt-2 text-sm text-pitch-200">&ldquo;{prediction.user_reason}&rdquo;</p>}
 
       {isFinal && (
-        <div className="mt-4 border-t border-white/10 pt-4">
-          <CollapsibleSection label="AI debrief & share" openLabel="Hide debrief & share">
+        <div className="mt-2">
+          <CollapsibleSection label="AI debrief and share" openLabel="Hide debrief and share">
             {prediction.ai_debrief && (
-              <div className="mb-3 rounded-3xl border border-sky-400/30 bg-sky-400/10 p-4">
-                <p className="text-sm font-bold text-sky-200">AI Debrief</p>
-                <p className="mt-2 text-gray-100">{prediction.ai_debrief}</p>
+              <div className="mb-3 rounded-2xl bg-pitch-700 p-3">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-gold">AI debrief</p>
+                <p className="mt-1 text-chalk">{prediction.ai_debrief}</p>
               </div>
             )}
             <DebriefButton predictionId={prediction.id} hasDebrief={Boolean(prediction.ai_debrief)} />
@@ -120,6 +107,6 @@ export function PredictionRow({
           </CollapsibleSection>
         </div>
       )}
-    </div>
+    </article>
   );
 }

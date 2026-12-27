@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Trophy, Users } from 'lucide-react';
+import { ChevronRight, Trophy } from 'lucide-react';
 import { CreateLeagueForm } from '@/components/CreateLeagueForm';
 import { SetupNotice } from '@/components/SetupNotice';
 import { getCompetitions } from '@/lib/data/public';
@@ -36,9 +36,9 @@ export default async function LeaguesPage() {
 
   if (!userId) {
     return (
-      <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-        <h1 className="text-3xl font-black">Private leagues</h1>
-        <p className="mt-3 text-gray-300">Sign in to create a league and compete with your friends.</p>
+      <div className="mx-auto max-w-xl rounded-3xl bg-pitch-800 p-6">
+        <h1 className="font-display text-4xl font-extrabold uppercase leading-none">Private leagues</h1>
+        <p className="mt-3 text-pitch-200">Sign in to create a league and compete with your friends.</p>
         <Link href="/auth?next=/leagues" className="btn btn-primary mt-5 px-6 py-3">Sign in</Link>
       </div>
     );
@@ -69,37 +69,32 @@ export default async function LeaguesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="relative max-w-2xl">
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-emerald-300/12 px-4 py-2 text-sm font-bold text-emerald-100">
-            <Users size={16} /> Private leagues
-          </p>
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Your leagues</h1>
-          <p className="mt-3 text-gray-200">Go head-to-head with your friends on a board that&apos;s just your crew.</p>
-        </div>
-      </section>
+    <div className="mx-auto flex max-w-xl flex-col gap-4">
+      <div>
+        <p className="text-sm font-semibold text-pitch-300">Private leagues</p>
+        <h1 className="mt-1 font-display text-5xl font-extrabold uppercase leading-none">Your leagues</h1>
+        <p className="mt-2 text-pitch-200">Weekly, season and all-time tables for just your group. The Brain plays every league.</p>
+      </div>
 
       <CreateLeagueForm competitions={competitions} />
 
       {leagues.length === 0 ? (
-        <div className="rounded-3xl border border-white/10 bg-gray-950/45 p-10 text-center shadow-glow">
-          <Trophy className="mx-auto text-emerald-200" size={28} />
-          <p className="mt-3 font-bold text-white">You&apos;re not in any leagues yet.</p>
-          <p className="mt-1 text-sm text-gray-400">Create one above, or open an invite link from a friend to join theirs.</p>
+        <div className="rounded-3xl bg-pitch-800 p-6 text-center">
+          <Trophy className="mx-auto text-gold" size={26} aria-hidden="true" />
+          <p className="mt-3 font-bold">You&apos;re not in any leagues yet.</p>
+          <p className="mt-1 text-sm text-pitch-300">Create one above, or open an invite link from a friend to join theirs.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-1.5">
           {leagues.map((league) => (
             <Link
               key={league.id}
               href={`/leagues/${league.id}`}
-              className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-gray-950/45 p-5 transition-colors hover:bg-white/[0.05]"
+              className="flex min-h-16 items-center justify-between gap-3 rounded-2xl bg-pitch-800 px-4 py-3 transition-colors hover:bg-pitch-700"
             >
               <div className="min-w-0">
-                <h2 className="truncate text-lg font-black text-white">{league.name}</h2>
-                <p className="mt-1 text-sm text-gray-400">
+                <h2 className="truncate font-display text-2xl font-extrabold uppercase leading-none">{league.name}</h2>
+                <p className="mt-1 text-sm text-pitch-300">
                   {(counts.get(league.id) ?? 0)} {(counts.get(league.id) ?? 0) === 1 ? 'member' : 'members'}
                   {league.owner_id === currentUserId ? ' · you own this' : ''}
                   {league.competition_id && competitionNameById.has(league.competition_id)
@@ -107,9 +102,7 @@ export default async function LeaguesPage() {
                     : ''}
                 </p>
               </div>
-              <span className="rounded-2xl border border-white/10 bg-gray-950/60 p-3 text-emerald-200">
-                <Trophy size={20} />
-              </span>
+              <ChevronRight size={20} className="shrink-0 text-gold" aria-hidden="true" />
             </Link>
           ))}
         </div>

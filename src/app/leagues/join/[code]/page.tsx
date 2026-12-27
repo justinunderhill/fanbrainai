@@ -27,9 +27,9 @@ export default async function JoinLeaguePage({ params }: { params: Promise<{ cod
 
   if (!preview) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-center">
-        <h1 className="text-2xl font-black">Invite not found</h1>
-        <p className="mt-3 text-gray-300">This invite link is invalid or the league no longer exists.</p>
+      <div className="mx-auto max-w-lg rounded-3xl bg-pitch-800 p-6 text-center">
+        <h1 className="font-display text-4xl font-extrabold uppercase leading-none">Invite not found</h1>
+        <p className="mt-3 text-pitch-200">This invite link is invalid or the league no longer exists.</p>
         <Link href="/leagues" className="btn btn-primary mt-5 px-6 py-3">Go to leagues</Link>
       </div>
     );
@@ -37,15 +37,15 @@ export default async function JoinLeaguePage({ params }: { params: Promise<{ cod
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-center shadow-glow sm:p-8">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="relative">
-          <p className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-emerald-300/12 px-4 py-2 text-sm font-bold text-emerald-100">
-            <Users size={16} /> League invite
+      <section className="rounded-3xl bg-pitch-800 p-6 text-center sm:p-8">
+        <div>
+          <p className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full bg-pitch-950 px-3 py-1.5 text-sm font-bold text-pitch-200">
+            <Users size={16} aria-hidden="true" /> You&apos;re invited
           </p>
-          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">{preview.name}</h1>
-          <p className="mt-3 text-gray-200">
-            {preview.member_count} {preview.member_count === 1 ? 'member' : 'members'} already in. Join to compete with them all tournament.
+          <h1 className="break-words font-display text-5xl font-extrabold uppercase leading-none">{preview.name}</h1>
+          <p className="mt-3 text-pitch-200">
+            {preview.member_count} {preview.member_count === 1 ? 'member' : 'members'} already in. Join for weekly, season and all-time tables with
+            your group, and see who beats the Brain.
           </p>
           <div className="mt-6 flex justify-center">
             <JoinLeagueButton inviteCode={code} />

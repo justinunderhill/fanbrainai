@@ -43,7 +43,7 @@ export function DebriefButton({
         {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
         {loading ? busyLabel : idleLabel}
       </button>
-      {message && <p className="mt-2 animate-slide-up text-sm text-gray-400">{message}</p>}
+      {message && <p className="mt-2 animate-slide-up text-sm text-pitch-300">{message}</p>}
     </div>
   );
 }

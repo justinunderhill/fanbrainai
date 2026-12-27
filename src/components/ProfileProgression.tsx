@@ -2,10 +2,10 @@ import { Activity, CheckCircle2 } from 'lucide-react';
 import { TRAIT_LABEL, type RecentLean, type Trait } from '@/lib/profile-progression';
 
 const TRAIT_TONE: Record<Trait, string> = {
-  logic: 'border-emerald-300/30 bg-emerald-300/10 text-emerald-100',
-  chaos: 'border-orange-300/30 bg-orange-300/10 text-orange-100',
-  loyalty: 'border-sky-300/30 bg-sky-300/10 text-sky-100',
-  risk: 'border-amber-300/30 bg-amber-300/10 text-amber-100',
+  logic: 'bg-pitch-700 text-chalk',
+  chaos: 'bg-pitch-700 text-chalk',
+  loyalty: 'bg-pitch-700 text-chalk',
+  risk: 'bg-pitch-700 text-chalk',
 };
 
 const ORDER: Trait[] = ['logic', 'chaos', 'loyalty', 'risk'];
@@ -19,12 +19,12 @@ const ORDER: Trait[] = ['logic', 'chaos', 'loyalty', 'risk'];
 export function ProfileProgression({ lean }: { lean: RecentLean }) {
   if (lean.count === 0) {
     return (
-      <section className="card-gradient relative overflow-hidden rounded-3xl border border-white/10 p-6 shadow-glow">
+      <section className="rounded-3xl bg-pitch-800 p-5">
         <div className="relative flex items-start gap-3">
-          <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-300" />
+          <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-gold" />
           <div>
-            <h3 className="font-black text-white">Profile is up to date</h3>
-            <p className="mt-1 text-sm text-gray-300">
+            <h3 className="font-display text-2xl font-extrabold uppercase leading-none">Profile is up to date</h3>
+            <p className="mt-1 text-sm text-pitch-200">
               This read reflects every pick you&rsquo;ve made. Predict more matches and your traits will
               shift the next time you regenerate.
             </p>
@@ -37,16 +37,15 @@ export function ProfileProgression({ lean }: { lean: RecentLean }) {
   const topLabel = lean.top ? TRAIT_LABEL[lean.top] : null;
 
   return (
-    <section className="card-gradient relative overflow-hidden rounded-3xl border border-emerald-300/20 p-6 shadow-glow">
-      <span className="field-arc pointer-events-none absolute inset-x-5 top-0 h-20 opacity-50" />
+    <section className="rounded-3xl bg-pitch-800 p-5">
       <div className="relative">
         <div className="flex items-center gap-2">
-          <Activity size={18} className="shrink-0 text-emerald-300" />
-          <h3 className="font-black text-white">
+          <Activity size={18} className="shrink-0 text-gold" />
+          <h3 className="font-display text-2xl font-extrabold uppercase leading-none">
             {lean.count} new {lean.count === 1 ? 'pick' : 'picks'} since this profile
           </h3>
         </div>
-        <p className="mt-1 text-sm text-gray-300">
+        <p className="mt-1 text-sm text-pitch-200">
           {topLabel
             ? `Your recent calls lean ${topLabel}. Regenerate to fold them into your traits.`
             : 'Regenerate to fold your recent calls into your traits.'}
@@ -59,11 +58,11 @@ export function ProfileProgression({ lean }: { lean: RecentLean }) {
             return (
               <div
                 key={trait}
-                className={`rounded-2xl border p-3 ${n > 0 ? TRAIT_TONE[trait] : 'border-white/10 bg-white/[0.03] text-gray-500'}`}
+                className={`rounded-2xl p-3 ${n > 0 ? TRAIT_TONE[trait] : 'bg-pitch-900 text-pitch-300'} ${isTop ? 'ring-2 ring-inset ring-gold' : ''}`}
               >
                 <p className="text-xs font-bold uppercase tracking-wide opacity-80">{TRAIT_LABEL[trait]}</p>
                 <p className="mt-1 flex items-baseline gap-1">
-                  <span className="text-2xl font-black tabular-nums">{n}</span>
+                  <span className="font-display text-3xl font-extrabold tabular-nums leading-none">{n}</span>
                   {isTop && <span className="text-xs font-bold uppercase tracking-wide opacity-80">top</span>}
                 </p>
               </div>

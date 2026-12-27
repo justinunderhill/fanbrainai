@@ -36,11 +36,11 @@ export function InviteLink({ inviteCode, leagueName }: { inviteCode: string; lea
   }
 
   return (
-    <div className="rounded-3xl border border-emerald-300/25 bg-emerald-400/[0.07] p-4">
-      <p className="text-sm font-black text-emerald-100">Invite friends</p>
-      <p className="mt-1 text-sm text-gray-300">Anyone with this link can join the league.</p>
+    <div className="rounded-3xl bg-pitch-800 p-5">
+      <p className="text-sm font-black text-chalk">Invite friends</p>
+      <p className="mt-1 text-sm text-pitch-200">Anyone with this link can join the league.</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <code className="flex-1 truncate rounded-2xl border border-white/10 bg-gray-950 px-4 py-3 text-sm text-gray-200">{url}</code>
+        <code className="flex-1 truncate rounded-2xl bg-pitch-950 px-4 py-3 text-sm text-pitch-200">{url}</code>
         <div className="flex gap-2">
           <button onClick={copy} className="btn btn-ghost px-4 py-3" aria-label="Copy invite link">
             {copied ? <Check size={18} /> : <Copy size={18} />}

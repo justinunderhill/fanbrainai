@@ -50,7 +50,7 @@ export function GenerateProfileButton({
         {loading && <Loader2 size={18} className="animate-spin" />}
         {loading ? busyLabel : idleLabel}
       </button>
-      {message && <p className="mt-3 animate-slide-up text-sm text-gray-300">{message}</p>}
+      {message && <p className="mt-3 animate-slide-up text-sm text-pitch-200">{message}</p>}
     </div>
   );
 }

@@ -47,9 +47,9 @@ export function CreateLeagueForm({ competitions = [] }: { competitions?: Competi
   if (!loading && !user) return null;
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-      <h2 className="text-lg font-black">Start a private league</h2>
-      <p className="mt-1 text-sm text-gray-400">Create a league and share the invite link with your group chat.</p>
+    <section className="rounded-3xl bg-pitch-800 p-5">
+      <h2 className="font-display text-2xl font-extrabold uppercase leading-none">Start a private league</h2>
+      <p className="mt-1 text-sm text-pitch-300">Create a league and share the invite link with your group chat.</p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <input
           value={name}
@@ -58,14 +58,14 @@ export function CreateLeagueForm({ competitions = [] }: { competitions?: Competi
           maxLength={60}
           aria-label="League name"
           placeholder="e.g. Office League"
-          className="input-game w-full rounded-2xl border border-white/10 bg-gray-950 px-4 py-3 text-sm"
+          className="input-game w-full rounded-2xl bg-pitch-950 px-4 py-3 text-sm"
         />
         {activeCompetitions.length > 0 && (
           <select
             value={competitionId}
             onChange={(e) => setCompetitionId(e.target.value)}
             aria-label="Scope to a competition (optional)"
-            className="input-game rounded-2xl border border-white/10 bg-gray-950 px-4 py-3 text-sm sm:w-52"
+            className="input-game rounded-2xl bg-pitch-950 px-4 py-3 text-sm sm:w-52"
           >
             <option value="">All competitions</option>
             {activeCompetitions.map((c) => (
@@ -82,7 +82,7 @@ export function CreateLeagueForm({ competitions = [] }: { competitions?: Competi
           {busy ? 'Creating...' : 'Create league'}
         </button>
       </div>
-      {error && <p className="mt-3 text-sm text-amber-200">{error}</p>}
+      {error && <p className="mt-3 text-sm text-gold">{error}</p>}
     </section>
   );
 }

@@ -36,7 +36,7 @@ export function JoinLeagueButton({ inviteCode }: { inviteCode: string }) {
   }
 
   if (loading) {
-    return <span className="btn btn-ghost px-6 py-3 text-gray-400">Checking sign-in...</span>;
+    return <span className="btn btn-ghost px-6 py-3 text-pitch-300">Checking sign-in...</span>;
   }
 
   if (!user) {
@@ -53,7 +53,7 @@ export function JoinLeagueButton({ inviteCode }: { inviteCode: string }) {
         {busy ? <Loader2 size={18} className="animate-spin" /> : <Users size={18} />}
         {busy ? 'Joining...' : 'Join this league'}
       </button>
-      {error && <p className="text-sm text-amber-200">{error}</p>}
+      {error && <p className="text-sm text-gold">{error}</p>}
     </div>
   );
 }

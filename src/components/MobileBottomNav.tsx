@@ -24,7 +24,7 @@ export function MobileBottomNav() {
           // sub-routes (e.g. /matches/123). Without the special-case, "/" startsWith
           // would mark Home active on every page.
           const active =
-            item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === '/tables' && pathname === '/leaderboard');
           const Icon = item.icon;
           return (
             <Link

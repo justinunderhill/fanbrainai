@@ -63,12 +63,12 @@ export function LeagueActions({ leagueId, isOwner }: { leagueId: string; isOwner
       <button
         onClick={isOwner ? remove : leave}
         disabled={busy}
-        className="inline-flex items-center gap-2 rounded-2xl border border-red-400/30 bg-red-500/10 px-5 py-3 text-sm font-bold text-red-200 transition-colors hover:bg-red-500/20 disabled:opacity-60"
+        className="inline-flex items-center gap-2 rounded-2xl bg-coral/10 px-5 py-3 text-sm font-bold text-coral transition-colors hover:bg-coral/20 disabled:opacity-60"
       >
         {isOwner ? <Trash2 size={16} /> : <LogOut size={16} />}
         {busy ? 'Working...' : isOwner ? 'Delete league' : 'Leave league'}
       </button>
-      {error && <p className="text-sm text-amber-200">{error}</p>}
+      {error && <p className="text-sm text-coral">{error}</p>}
     </div>
   );
 }

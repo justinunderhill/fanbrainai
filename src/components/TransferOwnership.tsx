@@ -43,17 +43,17 @@ export function TransferOwnership({ leagueId, members }: { leagueId: string; mem
   }
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-      <p className="flex items-center gap-2 text-sm font-black text-amber-100">
+    <div className="rounded-3xl bg-pitch-800 p-5">
+      <p className="flex items-center gap-2 text-sm font-black text-chalk">
         <Crown size={16} /> Transfer ownership
       </p>
-      <p className="mt-1 text-sm text-gray-400">Hand the league to another member. You&apos;ll stay in as a regular member.</p>
+      <p className="mt-1 text-sm text-pitch-300">Hand the league to another member. You&apos;ll stay in as a regular member.</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <select
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
           aria-label="New owner"
-          className="input-game w-full rounded-2xl border border-white/10 bg-gray-950 px-4 py-3 text-sm"
+          className="input-game w-full rounded-2xl bg-pitch-950 px-4 py-3 text-sm"
         >
           <option value="">Choose a member...</option>
           {members.map((m) => (
@@ -64,7 +64,7 @@ export function TransferOwnership({ leagueId, members }: { leagueId: string; mem
           {busy ? 'Transferring...' : 'Transfer'}
         </button>
       </div>
-      {error && <p className="mt-3 text-sm text-amber-200">{error}</p>}
+      {error && <p className="mt-3 text-sm text-gold">{error}</p>}
     </div>
   );
 }

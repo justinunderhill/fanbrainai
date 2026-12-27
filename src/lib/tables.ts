@@ -59,3 +59,103 @@ export function ordinal(n: number) {
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
   return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
 }
+
+export type TableView = 'round' | 'season' | 'all';
+
+export type RoundInfo = { number: number; startsAt: string; endsAt: string; lastResultAt: string | null };
+
+/**
+ * Which round the round view shows: the one asked for, else this round once it
+ * has a result, else the latest round with results, else this round (empty).
+ */
+export function pickRound(rounds: RoundInfo[], current: number, now: number, requested?: string): RoundInfo | undefined {
+  const started = rounds.filter((r) => Date.parse(r.startsAt) <= now);
+  return (
+    rounds.find((r) => String(r.number) === requested) ??
+    started.find((r) => r.number === current && r.lastResultAt) ??
+    [...started].reverse().find((r) => r.lastResultAt) ??
+    rounds.find((r) => r.number === current) ??
+    rounds[0]
+  );
+}
+
+/** Rounds covered by a view, and when its latest result came in (for movement arrows). */
+export function tableScope(
+  view: 'round' | 'season',
+  round: RoundInfo | undefined,
+  rounds: RoundInfo[],
+  now: number,
+): { from: number; to: number; lastResultAt: string | null } | null {
+  if (view === 'season') {
+    const started = rounds.filter((r) => Date.parse(r.startsAt) <= now);
+    return {
+      from: 1,
+      to: Math.max(1, ...started.map((r) => r.number)),
+      lastResultAt: started.map((r) => r.lastResultAt).filter((x): x is string => Boolean(x)).sort().at(-1) ?? null,
+    };
+  }
+  return round ? { from: round.number, to: round.number, lastResultAt: round.lastResultAt } : null;
+}
+
+/** All-time leaderboard rows in the same shape as the round and season tables. */
+export function fromLeaderboard(rows: {
+  user_id: string;
+  display_name: string | null;
+  total_points: number;
+  exact_scores: number;
+  correct_outcomes: number;
+  total_predictions: number;
+}[]): RankedRow[] {
+  return rankRows(
+    rows.map((r) => ({
+      user_id: r.user_id,
+      display_name: r.display_name ?? 'Anonymous fan',
+      is_brain: false,
+      points: r.total_points,
+      exact_scores: r.exact_scores,
+      correct_results: r.correct_outcomes,
+      picks_scored: r.total_predictions,
+      big_call_points: 0,
+    })),
+  ).map((r) => ({ ...r, move: 0 }));
+}
+
+/** The "where you stand" card text for a ranked table. */
+export function standingSummary(rows: RankedRow[], userId: string | null, view: TableView) {
+  const mine = userId ? (rows.find((r) => r.user_id === userId) ?? null) : null;
+  const brain = rows.find((r) => r.is_brain) ?? null;
+  const emptyLine =
+    view === 'all' ? 'Make a prediction to get on the board.' : 'Make your Weekly Six picks to get on the table.';
+  const emptyHint =
+    view === 'season'
+      ? 'Every Weekly Six pick this season counts.'
+      : view === 'round'
+        ? 'Only this round’s six count here.'
+        : 'Every pick you make counts here, Six or not.';
+  if (!mine) return { mine, line: emptyLine, hint: emptyHint };
+
+  const ahead = rows.filter((r) => r.rank < mine.rank).at(-1);
+  const pts = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
+  const line =
+    view === 'all' || mine.move === 0
+      ? pts(mine.points)
+      : mine.move === null
+        ? 'New on the table'
+        : mine.move > 0
+          ? `Up ${mine.move} ${mine.move === 1 ? 'place' : 'places'} since the last result`
+          : `Down ${-mine.move} since the last result`;
+  let hint = ahead ? `${pts(ahead.points - mine.points)} behind ${ordinal(ahead.rank)}.` : 'Top of the table. Hold on to it.';
+  if (brain) {
+    const gap = mine.points - brain.points;
+    hint += gap > 0 ? ` ${gap} ahead of the Brain.` : gap < 0 ? ` The Brain is ${-gap} ahead of you.` : ' Level with the Brain.';
+  }
+  return { mine, line, hint };
+}
+
+const dayMonth = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' });
+
+/** "28 Dec to 3 Jan": a round runs Monday to Sunday; ends_at is the next Monday 00:00 SAST. */
+export function roundDates(r: RoundInfo) {
+  const lastDay = new Date(new Date(r.endsAt).getTime() - 60_000);
+  return `${dayMonth.format(new Date(r.startsAt))} to ${dayMonth.format(lastDay)}`;
+}
