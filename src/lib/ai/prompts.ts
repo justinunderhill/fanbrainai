@@ -79,6 +79,8 @@ Classify this fan into exactly one of these types: ${FAN_PERSONALITY_TYPES.join(
 
 Use only prediction behaviour — never infer sensitive personal traits. Write the summary like a fun, shareable scouting report on their fan brain: punchy, sporty, a little cheeky, the kind of read someone would screenshot and send to the group chat.
 
+FanBrain is a free prediction game, not betting. These are predictions, picks or calls, never bets. Never use betting language: no bet, betting, odds, wager, stake, punt, punter, accumulator, acca, payout, cash out, bookie or gambling. Use "banker" only inside the type name The Safe Banker, never on its own.
+
 Fan name: ${params.displayName}
 Prediction summary:
 ${params.predictionSummary}
