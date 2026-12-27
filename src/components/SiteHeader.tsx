@@ -10,7 +10,7 @@ const NAV_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/six', label: 'Weekly Six' },
   { href: '/matches', label: 'Matches' },
-  { href: '/table', label: 'Table' },
+  { href: '/table', label: 'Log' },
   { href: '/predictions', label: 'My Picks' },
   { href: '/tables', label: 'Tables' },
   { href: '/leagues', label: 'Leagues' },
@@ -30,26 +30,37 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="pt-safe sticky top-0 z-30 border-b border-white/10 bg-gray-950/95 md:bg-gray-950/85 md:backdrop-blur">
+    <header className="pt-safe sticky top-0 z-30 bg-pitch-950">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:py-4">
         <Link
           href="/"
           onClick={() => setMenuOpen(false)}
-          className="group flex items-center gap-2 font-black tracking-tight"
+          className="group flex min-h-11 items-center gap-2"
+          aria-label="FanBrain AI home"
         >
-          <span className="rounded-2xl bg-emerald-400 p-2 text-gray-950 transition-transform duration-200 group-hover:rotate-6 group-hover:scale-110 group-active:scale-95">
-            <BrainCircuit size={20} />
+          <span className="rounded-xl bg-gold p-1.5 text-ink transition-transform duration-200 group-hover:rotate-6 group-active:scale-95">
+            <BrainCircuit size={20} aria-hidden="true" />
           </span>
-          <span>FanBrain AI</span>
+          <span className="font-display text-2xl font-extrabold uppercase leading-none tracking-wide text-chalk">
+            Fan<span className="text-gold">Brain</span>
+          </span>
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden items-center gap-4 text-sm text-gray-300 md:flex">
-          {NAV_LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className="nav-link">
-              {link.label}
-            </Link>
-          ))}
+        <nav className="hidden items-center gap-4 text-sm font-semibold text-pitch-200 md:flex">
+          {NAV_LINKS.map((link) => {
+            const active = link.href === '/' ? pathname === '/' : pathname === link.href || pathname.startsWith(`${link.href}/`);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className={`nav-link ${active ? 'text-gold' : ''}`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
           <AuthNavLink />
         </nav>
 
@@ -70,7 +81,7 @@ export function SiteHeader() {
       {menuOpen && (
         <nav
           id="mobile-nav"
-          className="border-t border-white/10 bg-gray-950/95 px-4 py-3 md:hidden"
+          className="bg-pitch-950 px-4 pb-4 pt-1 md:hidden"
         >
           <div className="mx-auto flex max-w-6xl flex-col gap-1">
             {NAV_LINKS.map((link) => {
@@ -80,8 +91,9 @@ export function SiteHeader() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`rounded-xl px-3 py-3 text-base font-semibold transition-colors ${
-                    active ? 'bg-white/10 text-white' : 'text-gray-300 hover:bg-white/5 hover:text-white'
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-xl px-3 py-3 text-base font-bold transition-colors ${
+                    active ? 'bg-pitch-800 text-gold' : 'text-pitch-200 hover:bg-pitch-900 hover:text-chalk'
                   }`}
                 >
                   {link.label}

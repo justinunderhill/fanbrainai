@@ -17,7 +17,7 @@ export function MobileBottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-gray-950/95 px-3 pb-mobile-nav-safe pt-2 md:hidden" aria-label="Primary">
+    <nav className="fixed inset-x-0 bottom-0 z-40 bg-pitch-950 px-3 pb-mobile-nav-safe pt-2 md:hidden" aria-label="Primary">
       <div className="mx-auto grid max-w-md grid-cols-6 gap-1">
         {ITEMS.map((item) => {
           // Home only lights up on the exact root; every other tab also matches its
@@ -31,11 +31,11 @@ export function MobileBottomNav() {
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-2 text-xs font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-300/70 ${
-                active ? 'bg-emerald-400 text-gray-950 shadow-glow' : 'text-gray-400 hover:bg-white/5 hover:text-white'
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
+                active ? 'bg-gold text-ink' : 'text-pitch-300 hover:bg-pitch-900 hover:text-chalk'
               }`}
             >
-              <Icon size={19} />
+              <Icon size={19} aria-hidden="true" />
               <span className="truncate">{item.label}</span>
             </Link>
           );

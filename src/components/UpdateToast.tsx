@@ -32,8 +32,8 @@ export function UpdateToast() {
   if (!waiting) return null;
 
   return (
-    <div className="bottom-safe fixed inset-x-3 z-50 mx-auto flex max-w-md animate-slide-up items-center gap-3 rounded-3xl border border-sky-300/25 bg-gray-950/95 p-4 shadow-glow backdrop-blur sm:inset-x-auto sm:right-4">
-      <span className="rounded-2xl bg-sky-400 p-2 text-gray-950">
+    <div className="bottom-safe fixed inset-x-3 z-50 mx-auto flex max-w-md animate-slide-up items-center gap-3 rounded-3xl bg-pitch-950 p-4 sm:inset-x-auto sm:right-4">
+      <span className="rounded-2xl bg-gold p-2 text-ink">
         <RefreshCw size={18} />
       </span>
       <div className="min-w-0 flex-1">

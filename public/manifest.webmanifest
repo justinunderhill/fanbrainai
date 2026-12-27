@@ -11,8 +11,8 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "categories": ["sports", "entertainment", "games"],
-  "theme_color": "#111827",
-  "background_color": "#030712",
+  "theme_color": "#0B2F22",
+  "background_color": "#0E3B2B",
   "icons": [
     {
       "src": "/icons/icon-192.png",

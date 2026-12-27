@@ -6,7 +6,7 @@ import { TeamBadge } from '@/components/TeamBadge';
 import { getActiveCompetitions, getCompetitionStandings } from '@/lib/data/public';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
 
-const title = 'League table · FanBrain AI';
+const title = 'The log · FanBrain AI';
 const description = 'See who tops the log for every competition FanBrain covers.';
 
 export const metadata: Metadata = {
@@ -35,7 +35,7 @@ export default async function TablePage({
     <div className="space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-3xl font-black">
-          <Table2 className="text-emerald-300" size={28} /> FanBrain table
+          <Table2 className="text-gold" size={28} aria-hidden="true" /> The log
         </h1>
         <p className="mt-2 text-gray-400">The current log for each competition — who&apos;s top right now.</p>
         <p className="mt-1 text-xs text-gray-500">

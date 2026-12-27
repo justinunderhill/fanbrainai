@@ -58,17 +58,15 @@ function FilterTab({
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-black transition-colors ${
-        active
-          ? 'bg-emerald-400 text-gray-950 shadow-glow'
-          : 'border border-white/10 bg-white/[0.03] text-gray-300 hover:bg-white/5 hover:text-white'
+      className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
+        active ? 'bg-gold text-ink' : 'bg-pitch-800 text-pitch-200 hover:bg-pitch-700 hover:text-chalk'
       }`}
     >
       {children}
       {live && (
         <span
           aria-label="Live now"
-          className={`h-2 w-2 shrink-0 animate-pulse rounded-full ${active ? 'bg-gray-950' : 'bg-red-400'}`}
+          className={`h-2 w-2 shrink-0 animate-pulse rounded-full ${active ? 'bg-ink' : 'bg-coral'}`}
         />
       )}
     </Link>

@@ -90,9 +90,9 @@ export function InstallPrompt() {
   if (!deferred && !showIosHint) return null;
 
   return (
-    <div className="bottom-safe fixed inset-x-3 z-50 mx-auto max-w-md animate-slide-up rounded-3xl border border-emerald-300/25 bg-gray-950/95 p-4 shadow-glow backdrop-blur sm:inset-x-auto sm:right-4">
+    <div className="bottom-safe fixed inset-x-3 z-50 mx-auto max-w-md animate-slide-up rounded-3xl bg-pitch-950 p-4 sm:inset-x-auto sm:right-4">
       <div className="flex items-start gap-3">
-        <span className="rounded-2xl bg-emerald-400 p-2 text-gray-950">
+        <span className="rounded-2xl bg-gold p-2 text-ink">
           <Download size={18} />
         </span>
         <div className="min-w-0 flex-1">
@@ -101,7 +101,7 @@ export function InstallPrompt() {
             <p className="mt-1 text-sm text-gray-300">Add the app to your device for a full-screen, app-like experience.</p>
           ) : (
             <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-gray-300">
-              Tap <Share size={15} className="inline text-sky-300" /> then
+              Tap <Share size={15} className="inline text-gold" /> then
               <span className="inline-flex items-center gap-1 font-bold text-white">
                 <SquarePlus size={15} /> Add to Home Screen
               </span>
@@ -113,7 +113,7 @@ export function InstallPrompt() {
             </button>
           )}
         </div>
-        <button onClick={dismiss} aria-label="Dismiss install prompt" className="btn btn-ghost h-8 w-8 shrink-0 p-0">
+        <button onClick={dismiss} aria-label="Dismiss install prompt" className="btn btn-ghost h-11 w-11 shrink-0 p-0">
           <X size={15} />
         </button>
       </div>

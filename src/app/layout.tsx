@@ -39,7 +39,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#111827',
+  themeColor: '#0B2F22',
   // Draw under the iOS status bar / home indicator so safe-area insets apply
   // (paired with the .pt-safe / .bottom-safe handling and black-translucent bar).
   viewportFit: 'cover',

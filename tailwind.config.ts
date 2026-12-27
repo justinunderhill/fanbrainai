@@ -21,13 +21,31 @@ const config: Config = {
         coral: { DEFAULT: '#FF6B5A', ink: '#2A0B07' },
         chalk: '#F4F1E8',
         ink: '#0B1F17',
+        // Older pages are written against Tailwind's gray. Until each one is
+        // restyled, gray is retuned to pitch-tinted neutrals so they sit on the
+        // same palette as the new screens.
+        gray: {
+          50: '#F4F1E8',
+          100: '#E8EDE4',
+          200: '#D3E2D9',
+          300: '#BCD3C6',
+          400: '#A8C5B5',
+          500: '#8AB19D',
+          600: '#5E8C76',
+          700: '#2E6750',
+          800: '#1A5039',
+          900: '#123F2E',
+          950: '#0A2B20',
+        },
       },
       fontFamily: {
         display: ['var(--font-display)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        glow: '0 0 60px rgba(34, 197, 94, 0.18)',
-        'glow-strong': '0 0 28px rgba(52, 211, 153, 0.45)',
+        // Flat look: the old glows are switched off rather than removed, so
+        // pages that still use them don't need touching yet.
+        glow: 'none',
+        'glow-strong': 'none',
       },
       keyframes: {
         pop: {
@@ -43,8 +61,8 @@ const config: Config = {
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
         'glow-pulse': {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgba(52, 211, 153, 0)' },
-          '50%': { boxShadow: '0 0 26px 2px rgba(52, 211, 153, 0.4)' },
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(255, 201, 60, 0)' },
+          '50%': { boxShadow: '0 0 0 4px rgba(255, 201, 60, 0.35)' },
         },
         shine: {
           '0%': { transform: 'translateX(-130%) skewX(-12deg)' },
