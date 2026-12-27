@@ -4,7 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { LEADERBOARD_TAG, MATCHES_TAG } from '@/lib/data/public';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { chunk, fetchAllPages } from '@/lib/supabase/queries';
-import { buildUpserts, type MatchRow, type TeamRow } from '@/lib/fixtures/football-data';
+import { buildUpserts } from '@/lib/fixtures/football-data';
+import { buildApiFootballUpserts } from '@/lib/fixtures/api-football';
+import type { AdapterResult, CompetitionRef, MatchRow, TeamRow } from '@/lib/fixtures/types';
 import { scorePrediction, winnerSide } from '@/lib/scoring';
 import { sendResultNotifications } from '@/lib/notifications/send-result-notifications';
 import { sendPredictionReminders } from '@/lib/notifications/send-prediction-reminders';
@@ -14,7 +16,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /**
- * Syncs fixtures + results for every active football-data.org competition,
+ * Syncs fixtures + results for every active competition, each through its own
+ * provider adapter (football-data.org or API-Football, per competitions.provider),
  * then settles points for any newly-final matches. Idempotent — safe to run
  * on a schedule. One competition's fetch failing doesn't stop the others.
  *
@@ -41,27 +44,21 @@ async function run(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const token = process.env.FOOTBALL_DATA_API_TOKEN;
-  if (!token) {
-    return NextResponse.json({ error: 'Missing FOOTBALL_DATA_API_TOKEN' }, { status: 500 });
-  }
-
   const supabase = createAdminClient();
   const purgeSeed = new URL(request.url).searchParams.get('purgeSeed') === '1';
 
   const { data: activeCompetitions, error: competitionsErr } = await supabase
     .from('competitions')
-    .select('id, provider_code, season, type')
-    .eq('provider', 'football-data')
+    .select('id, provider, provider_code, season, type')
     .eq('is_active', true);
   if (competitionsErr) {
     return NextResponse.json({ error: `competitions lookup: ${competitionsErr.message}` }, { status: 500 });
   }
   if (!activeCompetitions?.length) {
-    return NextResponse.json({ error: 'No active football-data competitions configured' }, { status: 503 });
+    return NextResponse.json({ error: 'No active competitions configured' }, { status: 503 });
   }
 
-  // Fetch every active football-data competition independently — one
+  // Fetch every active competition independently — one
   // competition's provider hiccup (rate limit, transient 5xx) shouldn't stop
   // the rest of the sync.
   const teams: TeamRow[] = [];
@@ -69,7 +66,7 @@ async function run(request: Request) {
   const competitionResults: Record<string, { teams: number; matches: number } | { error: string }> = {};
   for (const competition of activeCompetitions ?? []) {
     try {
-      const result = await buildUpserts(token, {
+      const result = await fetchCompetition(competition.provider, {
         id: competition.id,
         providerCode: competition.provider_code,
         season: competition.season,
@@ -189,6 +186,25 @@ async function run(request: Request) {
     reminders,
     ...(purgeSeed ? { purgedSeedMatches: purgedMatches, purgedSeedTeams: purgedTeams } : {}),
   }, { status: hasProviderErrors ? 502 : 200 });
+}
+
+/**
+ * Route one competition to its provider's adapter. Each provider's key is
+ * checked here, per competition, so a missing key fails only that provider's
+ * competitions instead of the whole sync.
+ */
+async function fetchCompetition(provider: string, competition: CompetitionRef): Promise<AdapterResult> {
+  if (provider === 'football-data') {
+    const token = process.env.FOOTBALL_DATA_API_TOKEN;
+    if (!token) throw new Error('Missing FOOTBALL_DATA_API_TOKEN');
+    return buildUpserts(token, competition);
+  }
+  if (provider === 'api-football') {
+    const key = process.env.API_FOOTBALL_KEY;
+    if (!key) throw new Error('Missing API_FOOTBALL_KEY');
+    return buildApiFootballUpserts(key, competition);
+  }
+  throw new Error(`Unknown provider: ${provider}`);
 }
 
 type SettleRow = {

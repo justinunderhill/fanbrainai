@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'crests.football-data.org',
       },
+      {
+        // API-Football team logos (South African Premiership)
+        protocol: 'https',
+        hostname: 'media.api-sports.io',
+      },
     ],
   },
 };

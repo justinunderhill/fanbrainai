@@ -9,22 +9,11 @@
  *
  * Server-only. Never import into client components (uses the API token).
  */
-import { createHash } from 'node:crypto';
+import { uuidv5, type AdapterResult, type CompetitionRef, type MatchRow, type MatchStatus, type TeamRow } from './types';
+
+export type { CompetitionRef, MatchRow, TeamRow } from './types';
 
 const API_BASE = 'https://api.football-data.org/v4';
-
-// Fixed namespace so team ids are stable across runs/machines.
-const UUID_NAMESPACE = '6ba7b810-9dad-11d1-80b4-00c04fd430c8';
-
-/** Deterministic UUID v5 (SHA-1 based) so the same input always maps to the same id. */
-function uuidv5(name: string): string {
-  const ns = Buffer.from(UUID_NAMESPACE.replace(/-/g, ''), 'hex');
-  const bytes = createHash('sha1').update(Buffer.concat([ns, Buffer.from(name, 'utf8')])).digest().subarray(0, 16);
-  bytes[6] = (bytes[6] & 0x0f) | 0x50; // version 5
-  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
-  const h = bytes.toString('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
-}
 
 export function teamUuid(footballDataTeamId: number): string {
   return uuidv5(`football-data:team:${footballDataTeamId}`);
@@ -72,8 +61,6 @@ const KNOCKOUT_STAGE_CODES = new Set([
   'FINAL',
 ]);
 
-type MatchStatus = 'scheduled' | 'live' | 'final' | 'postponed';
-
 /** football-data `status` -> our `match_status` enum. */
 function mapStatus(status: string): MatchStatus {
   switch (status) {
@@ -111,42 +98,6 @@ type RawMatch = {
   };
 };
 
-export type TeamRow = {
-  id: string;
-  name: string;
-  country_code: string;
-  group_name: string | null;
-  emoji_flag: string;
-  crest_url: string | null;
-  is_national_team: boolean;
-};
-
-export type MatchRow = {
-  external_match_id: string;
-  competition_id: string;
-  home_team_id: string;
-  away_team_id: string;
-  kickoff_time: string;
-  venue: string | null;
-  stage: string;
-  is_knockout: boolean;
-  status: MatchStatus;
-  home_score: number | null;
-  away_score: number | null;
-  winner_team_id: string | null;
-};
-
-/** One row from the `competitions` table, as much as this adapter needs. */
-export type CompetitionRef = {
-  id: string;
-  /** football-data's own competition code, e.g. 'WC', 'PL', 'CL'. */
-  providerCode: string;
-  season: string;
-  /** 'national' for a national-team tournament (WC), 'club' otherwise. Decides
-   *  each synced team's is_national_team flag (see 0008 migration). */
-  type: 'club' | 'national';
-};
-
 async function fetchJson(path: string, token: string) {
   // `no-store`: each sync must see live standings. Without it Next.js can cache
   // the upstream response and feed a stale snapshot into the sync, which then
@@ -161,7 +112,7 @@ async function fetchJson(path: string, token: string) {
 }
 
 /** Fetch + normalize one competition/season into upsert-ready team and match rows. */
-export async function buildUpserts(token: string, competition: CompetitionRef): Promise<{ teams: TeamRow[]; matches: MatchRow[] }> {
+export async function buildUpserts(token: string, competition: CompetitionRef): Promise<AdapterResult> {
   const [teamsData, matchesData] = await Promise.all([
     fetchJson(`/competitions/${competition.providerCode}/teams?season=${competition.season}`, token),
     fetchJson(`/competitions/${competition.providerCode}/matches?season=${competition.season}`, token),

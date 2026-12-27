@@ -31,6 +31,10 @@ football-data.org free tier: 10 requests/minute, unlimited requests/day, current
 
 **Note:** the exact API-Football free-tier daily cap returned inconsistent numbers across sources during this evaluation (see pricing table). Before committing spend, re-verify directly at api-football.com/pricing (blocked automated fetch during this evaluation — 403) and confirm against the checklist in §Licensing checklist below.
 
+## Outcome (2026-12-27)
+
+Hybrid adopted. API-Football serves the South African Premiership (league 288) through `src/lib/fixtures/api-football.ts`; football-data.org keeps the Premier League and Champions League. The sync route picks the adapter from `competitions.provider` (migration 0013). API-Football's free plan refuses the current season, so PSL needs the Pro plan (7,500 requests/day, 300/min). Its terms allow apps and prediction games and ban reselling the data; they grant no licence for league or club rights, logos included.
+
 ## Recommendation
 
 Hybrid, not a replacement:

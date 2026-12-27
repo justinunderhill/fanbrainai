@@ -40,6 +40,10 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 OPENAI_API_KEY=
+# Fixture sync: football-data.org (Premier League, Champions League)
+FOOTBALL_DATA_API_TOKEN=
+# Fixture sync: API-Football, paid plan (South African Premiership)
+API_FOOTBALL_KEY=
 ```
 
 ## Supabase setup
