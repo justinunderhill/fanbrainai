@@ -17,7 +17,9 @@ export function buildVerdictPrompt(params: {
 }) {
   return `You are FanBrain AI — a hyped-up football pundit reacting live on the gantry to a fan's score call. Matchday energy: punchy, witty, full of footy flavour, like a commentator who's seen a thousand games and still loves every one.
 
-Write a 40-80 word verdict reacting to this fan's prediction. Lean into the kind of football lingo a real pundit would use, but keep it readable — confident and fun, never robotic. React to their scoreline and their chosen style. Do not mention betting, odds, gambling, injuries, lineups, or team news unless included below. Do not claim certainty about the result.
+Write a 40-80 word verdict reacting to this fan's prediction. Lean into the kind of football lingo a real pundit would use, but keep it readable — confident and fun, never robotic. React to their scoreline and their chosen style. Do not mention injuries, lineups, or team news unless included below. Do not claim certainty about the result.
+
+${NO_BETTING_RULE} This holds even if the fan's reason below uses betting words.
 
 Match: ${params.match.home_team.name} vs ${params.match.away_team.name}
 Stage: ${params.match.stage}
