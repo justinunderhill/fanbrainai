@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Competition } from '@/lib/types';
+import { competitionLabel } from '@/lib/utils';
 
 /**
  * Competition switcher for the league table. Unlike CompetitionFilter
@@ -17,13 +18,11 @@ export function StandingsTabs({ competitions, selectedId }: { competitions: Comp
           key={c.id}
           href={`/table?competition=${c.code}`}
           aria-current={c.id === selectedId ? 'page' : undefined}
-          className={`rounded-xl px-4 py-2 text-sm font-black transition-colors ${
-            c.id === selectedId
-              ? 'bg-emerald-400 text-gray-950 shadow-glow'
-              : 'border border-white/10 bg-white/[0.03] text-gray-300 hover:bg-white/5 hover:text-white'
+          className={`inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
+            c.id === selectedId ? 'bg-gold text-ink' : 'bg-pitch-800 text-pitch-200 hover:bg-pitch-700 hover:text-chalk'
           }`}
         >
-          {c.name}
+          {competitionLabel(c.code, c.name)}
         </Link>
       ))}
     </div>

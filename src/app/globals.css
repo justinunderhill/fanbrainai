@@ -12,21 +12,6 @@ body {
   color: #f4f1e8; /* chalk */
 }
 
-/* Old card and hero surfaces, flattened to the new look. Pages still using
-   these classes get restyled properly in later stages. */
-.card-gradient {
-  background: #164a37; /* pitch-800 */
-}
-
-.stadium-hero {
-  background: #164a37; /* pitch-800 */
-}
-
-.pitch-lines,
-.field-arc {
-  display: none;
-}
-
 @layer base {
   button,
   a,

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { BrainCircuit, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { FanProfileTraits } from '@/components/FanProfileTraits';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fanTypePhrase } from '@/lib/utils';
@@ -79,44 +79,38 @@ export default async function SharedProfilePage({ params }: { params: Promise<{ 
   const { profile, displayName } = result;
 
   return (
-    <div className="space-y-6">
-      <section className="stadium-hero relative overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-glow sm:p-8">
-        <div className="pitch-lines pointer-events-none absolute inset-0 opacity-45" />
-        <div className="relative max-w-2xl">
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-emerald-300/12 px-4 py-2 text-sm font-bold text-emerald-100">
-            <BrainCircuit size={16} /> Fan personality
-          </p>
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">{displayName}&rsquo;s FanBrain profile</h1>
-          <p className="mt-3 text-gray-200">An AI personality read built from football prediction behaviour.</p>
-        </div>
-      </section>
+    <div className="mx-auto flex max-w-xl flex-col gap-4">
+      <div>
+        <p className="text-sm font-semibold text-pitch-300">Fan personality</p>
+        <h1 className="mt-1 break-words font-display text-5xl font-extrabold uppercase leading-none">{displayName}</h1>
+      </div>
 
-      <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="card-gradient relative overflow-hidden rounded-3xl border border-white/10 p-6 shadow-glow">
-          <span className="field-arc pointer-events-none absolute inset-x-5 top-0 h-20 opacity-60" />
-          <div className="relative">
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-wide text-amber-200">AI fan type</p>
-                <h2 className="mt-2 text-3xl font-black text-white">{profile.personality_type}</h2>
-              </div>
-              <div className="rounded-3xl border border-emerald-300/30 bg-emerald-300/12 p-4 text-emerald-100">
-                <ShieldCheck size={28} />
-              </div>
-            </div>
-            <p className="text-lg leading-8 text-gray-200">{profile.summary}</p>
+      <section className="rounded-3xl bg-pitch-800 p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-gold">AI fan type</p>
+            <h2 className="mt-1 font-display text-4xl font-extrabold uppercase leading-none">{profile.personality_type}</h2>
           </div>
+          <span className="rounded-2xl bg-pitch-700 p-3 text-gold">
+            <ShieldCheck size={26} aria-hidden="true" />
+          </span>
         </div>
-
-        <FanProfileTraits scores={profile} />
+        <p className="mt-3 text-chalk">{profile.summary}</p>
+        <p className="mt-3 text-xs text-pitch-300">Built from how they predict, not who they are.</p>
       </section>
 
-      <section className="card-gradient relative overflow-hidden rounded-3xl border border-white/10 p-6 text-center shadow-glow sm:p-8">
-        <span className="field-arc pointer-events-none absolute inset-x-5 top-0 h-20 opacity-60" />
-        <div className="relative mx-auto max-w-xl">
-          <h2 className="text-2xl font-black sm:text-3xl">Find your football fan personality</h2>
-          <p className="mt-3 text-gray-300">FanBrain turns your match predictions into an AI fan profile and rates every pick.</p>
-          <Link href="/" className="btn btn-primary mt-6 px-6 py-3">Try FanBrain</Link>
+      <FanProfileTraits scores={profile} />
+
+      <section className="rounded-3xl bg-pitch-800 p-6 text-center">
+        <h2 className="font-display text-3xl font-extrabold uppercase leading-none">What kind of fan are you?</h2>
+        <p className="mx-auto mt-2 max-w-sm text-pitch-200">Make five predictions and FanBrain reads your fan type from how you call games. Free, no betting.</p>
+        <div className="mt-5 flex flex-col items-center gap-2">
+          <Link href="/auth?mode=signup&next=/six" className="btn btn-primary px-6 py-3">
+            Join free
+          </Link>
+          <Link href="/" className="inline-flex min-h-11 items-center text-sm font-bold text-pitch-200 hover:text-chalk">
+            Have a look first
+          </Link>
         </div>
       </section>
     </div>

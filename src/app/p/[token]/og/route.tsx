@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { DISPLAY, OG, OG_CACHE, OG_SIZE, OgFrame, ogFonts } from '@/lib/og';
 import { fanTypePhrase } from '@/lib/utils';
 
 // Dynamic OG image as a Route Handler rather than the `opengraph-image` file convention:
@@ -9,13 +10,11 @@ import { fanTypePhrase } from '@/lib/utils';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const SIZE = { width: 1200, height: 630 };
-
 const TRAITS = [
-  { label: 'Logic', key: 'logic_score', color: '#34d399' },
-  { label: 'Chaos', key: 'chaos_score', color: '#fb923c' },
-  { label: 'Loyalty', key: 'loyalty_score', color: '#38bdf8' },
-  { label: 'Risk', key: 'risk_score', color: '#fbbf24' },
+  { label: 'Logic', key: 'logic_score', color: OG.gold },
+  { label: 'Chaos', key: 'chaos_score', color: OG.coral },
+  { label: 'Loyalty', key: 'loyalty_score', color: OG.gold },
+  { label: 'Risk', key: 'risk_score', color: OG.gold },
 ] as const;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -43,66 +42,47 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
 
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '72px',
-          background: 'linear-gradient(135deg, #04130f 0%, #030712 55%, #0b1220 100%)',
-          color: '#f9fafb',
-          fontFamily: 'sans-serif',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <OgFrame label="Fan personality" footer="What kind of fan are you?">
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', fontSize: '32px', color: OG.pitch200 }}>{`${displayName} is`}</div>
           <div
             style={{
-              fontSize: '30px',
+              display: 'flex',
+              fontFamily: DISPLAY,
+              fontSize: '104px',
               fontWeight: 800,
-              letterSpacing: '-0.02em',
-              color: '#6ee7b7',
+              lineHeight: 0.95,
+              marginTop: '8px',
+              textTransform: 'uppercase',
+              color: OG.gold,
             }}
           >
-            FanBrain AI
-          </div>
-          <div style={{ fontSize: '26px', color: '#94a3b8' }}>· Football fan personality</div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ fontSize: '30px', color: '#cbd5e1' }}>{`${displayName} is`}</div>
-          <div style={{ fontSize: '88px', fontWeight: 800, lineHeight: 1.05, marginTop: '8px', color: '#ffffff' }}>
             {fanTypePhrase(personalityType)}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '28px' }}>
+        <div style={{ display: 'flex', gap: '20px' }}>
           {TRAITS.map((trait) => {
             const value = (profile?.[trait.key] as number | undefined) ?? 0;
             return (
-              <div key={trait.label} style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '24px', color: '#e2e8f0' }}>
-                  <span>{trait.label}</span>
-                  <span style={{ fontWeight: 800, color: trait.color }}>{value}</span>
+              <div
+                key={trait.label}
+                style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: '12px', padding: '20px 22px', borderRadius: '24px', background: OG.pitch800 }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                  <span style={{ fontSize: '24px', color: OG.pitch200 }}>{trait.label}</span>
+                  <span style={{ fontFamily: DISPLAY, fontSize: '48px', fontWeight: 800, lineHeight: 1 }}>{String(value)}</span>
                 </div>
-                <div style={{ display: 'flex', width: '100%', height: '14px', background: 'rgba(255,255,255,0.1)', borderRadius: '999px' }}>
+                <div style={{ display: 'flex', width: '100%', height: '12px', background: OG.pitch950, borderRadius: '999px' }}>
                   <div style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', background: trait.color, borderRadius: '999px' }} />
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </OgFrame>
     ),
-    {
-      ...SIZE,
-      headers: {
-        // Cacheable so social scrapers (WhatsApp/X/Facebook) fetch reliably; short enough
-        // that a regenerated profile refreshes within the hour. Users can force-bust with
-        // a ?v= query param on the share URL.
-        'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
-      },
-    },
+    // Users can force a fresh card with a ?v= query param on the share URL.
+    { ...OG_SIZE, fonts: await ogFonts(), headers: OG_CACHE },
   );
 }

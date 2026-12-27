@@ -1,8 +1,8 @@
 export function SetupNotice() {
   return (
-    <div className="rounded-3xl border border-amber-400/30 bg-amber-400/10 p-5 text-amber-100">
-      <h2 className="font-black">Supabase is not configured yet</h2>
-      <p className="mt-2 text-sm">
+    <div className="mx-auto max-w-xl rounded-3xl bg-pitch-800 p-5 text-chalk">
+      <h2 className="font-display text-2xl font-extrabold uppercase leading-none">Supabase is not configured yet</h2>
+      <p className="mt-2 text-sm text-pitch-200">
         Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`,
         then restart the dev server.
       </p>

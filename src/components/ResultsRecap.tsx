@@ -121,7 +121,7 @@ export function ResultsRecap({
       {rank != null && (
         <p className="mt-3 flex items-center gap-2 text-pitch-200">
           <Trophy size={16} className="text-gold" aria-hidden="true" />
-          <span className="font-bold text-white">You&apos;re #{rank}</span>
+          <span className="font-bold text-chalk">You&apos;re #{rank}</span>
           {rankDelta != null && rankDelta !== 0 && (
             <span className={`inline-flex items-center gap-1 font-bold ${rankDelta > 0 ? 'text-[#9BE3B0]' : 'text-[#FFB4A8]'}`}>
               {rankDelta > 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}

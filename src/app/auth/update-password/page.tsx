@@ -137,17 +137,17 @@ export default function UpdatePasswordPage() {
 
   if (status === 'checking') {
     return (
-      <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-        <p className="text-sm text-gray-400">Checking your reset link...</p>
+      <div className="mx-auto max-w-md rounded-3xl bg-pitch-800 p-6">
+        <p role="status" className="text-sm text-pitch-200">Checking your reset link...</p>
       </div>
     );
   }
 
   if (status === 'invalid') {
     return (
-      <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-        <h1 className="text-3xl font-black">Reset link problem</h1>
-        <p className="mt-3 rounded-2xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-100">
+      <div className="mx-auto max-w-md rounded-3xl bg-pitch-800 p-6">
+        <h1 className="font-display text-4xl font-extrabold uppercase leading-none">Reset link problem</h1>
+        <p role="alert" className="mt-3 rounded-2xl bg-coral px-4 py-3 text-sm font-semibold text-coral-ink">
           {message ?? INVALID_LINK_MESSAGE}
         </p>
         <Link href="/auth" className="btn btn-primary mt-5 inline-flex px-5 py-3">
@@ -158,31 +158,31 @@ export default function UpdatePasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-white/[0.03] p-6">
-      <h1 className="text-3xl font-black">Set a new password</h1>
-      <p className="mt-2 text-sm text-gray-400">Pick a new password to finish resetting your account.</p>
+    <div className="mx-auto max-w-md rounded-3xl bg-pitch-800 p-6">
+      <h1 className="font-display text-4xl font-extrabold uppercase leading-none">Set a new password</h1>
+      <p className="mt-2 text-sm text-pitch-200">Pick a new password to finish resetting your account.</p>
 
       <div className="mt-5 space-y-4">
         <label className="block space-y-2">
-          <span className="text-sm font-bold text-gray-300">New password</span>
+          <span className="text-sm font-bold text-pitch-200">New password</span>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Minimum 6 characters"
             autoComplete="new-password"
-            className="input-game w-full rounded-2xl border border-white/10 bg-gray-950 px-4 py-3"
+            className={inputClass}
           />
         </label>
         <label className="block space-y-2">
-          <span className="text-sm font-bold text-gray-300">Confirm new password</span>
+          <span className="text-sm font-bold text-pitch-200">Confirm new password</span>
           <input
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             placeholder="Re-enter your password"
             autoComplete="new-password"
-            className="input-game w-full rounded-2xl border border-white/10 bg-gray-950 px-4 py-3"
+            className={inputClass}
           />
         </label>
         <button
@@ -197,11 +197,11 @@ export default function UpdatePasswordPage() {
       </div>
 
       {message && (
-        <p className={`mt-4 animate-slide-up rounded-2xl border px-4 py-3 text-sm ${
-          messageType === 'error'
-            ? 'border-red-400/30 bg-red-400/10 text-red-100'
-            : 'border-emerald-400/30 bg-emerald-400/10 text-emerald-100'
-        }`}
+        <p
+          role={messageType === 'error' ? 'alert' : 'status'}
+          className={`mt-4 animate-slide-up rounded-2xl px-4 py-3 text-sm font-semibold ${
+            messageType === 'error' ? 'bg-coral text-coral-ink' : 'bg-pitch-700 text-chalk'
+          }`}
         >
           {message}
         </p>
@@ -210,10 +210,13 @@ export default function UpdatePasswordPage() {
   );
 }
 
+const inputClass =
+  'w-full rounded-2xl border-2 border-pitch-600 bg-pitch-950 px-4 py-3 text-chalk placeholder:text-pitch-400 focus:border-gold focus:outline-none';
+
 function PrivacyNote() {
   return (
-    <div className="flex gap-3 rounded-2xl border border-emerald-300/20 bg-emerald-300/10 p-4 text-sm text-emerald-50">
-      <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-200" />
+    <div className="flex gap-3 rounded-2xl bg-pitch-700 p-4 text-sm text-pitch-200">
+      <ShieldCheck size={18} className="mt-0.5 shrink-0 text-gold" aria-hidden="true" />
       <p>
         Privacy note: we only use your details to run FanBrain AI, save your picks, and power the fun AI features.
         We won&apos;t sell your data or use it for unrelated personal purposes.

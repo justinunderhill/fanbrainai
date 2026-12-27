@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { Crown, Table2 } from 'lucide-react';
 import { SetupNotice } from '@/components/SetupNotice';
 import { StandingsTabs } from '@/components/StandingsTabs';
 import { TeamBadge } from '@/components/TeamBadge';
 import { getActiveCompetitions, getCompetitionStandings } from '@/lib/data/public';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
+import { competitionLabel, shortTeamName } from '@/lib/utils';
 
 const title = 'The log · FanBrain AI';
 const description = 'See who tops the log for every competition FanBrain covers.';
@@ -31,85 +31,80 @@ export default async function TablePage({
   const selected = (selectedCode ? competitions.find((c) => c.code === selectedCode) : undefined) ?? competitions[0];
   const rows = selected ? await getCompetitionStandings(selected.id) : [];
 
+  const cols = [
+    { key: 'played', label: 'P', wide: false },
+    { key: 'won', label: 'W', wide: true },
+    { key: 'drawn', label: 'D', wide: true },
+    { key: 'lost', label: 'L', wide: true },
+    { key: 'goals_for', label: 'GF', wide: true },
+    { key: 'goals_against', label: 'GA', wide: true },
+    { key: 'goal_diff', label: 'GD', wide: false },
+  ] as const;
+  // W, D, L, GF and GA only from the sm breakpoint up, so the log fits a phone without scrolling sideways.
+  const cell = (wide: boolean) => `px-2 py-3 text-right tabular-nums sm:px-3 ${wide ? 'hidden sm:table-cell' : ''}`;
+
   return (
-    <div className="space-y-6">
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <div>
-        <h1 className="flex items-center gap-2 text-3xl font-black">
-          <Table2 className="text-gold" size={28} aria-hidden="true" /> The log
-        </h1>
-        <p className="mt-2 text-gray-400">The current log for each competition — who&apos;s top right now.</p>
-        <p className="mt-1 text-xs text-gray-500">
-          Unofficial — built from results we&apos;ve synced, not the competition&apos;s own records (no point deductions or postponement rules applied).
-        </p>
+        <p className="text-sm font-semibold text-pitch-300">{selected ? competitionLabel(selected.code, selected.name) : 'League tables'}</p>
+        <h1 className="mt-1 font-display text-5xl font-extrabold uppercase leading-none">The log</h1>
       </div>
 
       {competitions.length === 0 ? (
-        <div className="rounded-3xl border border-white/10 bg-gray-950/45 p-10 text-center shadow-glow">
-          <p className="font-bold text-white">No active competitions yet.</p>
+        <div className="rounded-3xl bg-pitch-800 p-6 text-center">
+          <p className="font-bold">No active competitions yet.</p>
         </div>
       ) : (
         <>
           <StandingsTabs competitions={competitions} selectedId={selected?.id ?? ''} />
 
           {rows.length === 0 ? (
-            <div className="rounded-3xl border border-white/10 bg-gray-950/45 p-10 text-center shadow-glow">
-              <p className="font-bold text-white">No fixtures synced for {selected?.name} yet.</p>
+            <div className="rounded-3xl bg-pitch-800 p-6 text-center">
+              <p className="font-bold">No results synced for {selected?.name} yet.</p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-3xl border border-white/10 bg-gray-950/45 shadow-glow">
-              <div className="overflow-x-auto">
-                <table className="min-w-[720px] w-full text-left text-sm">
-                  <thead className="bg-white/5 text-gray-300">
-                    <tr>
-                      <th className="px-4 py-3">#</th>
-                      <th className="px-4 py-3">Team</th>
-                      <th className="px-4 py-3 text-right">P</th>
-                      <th className="px-4 py-3 text-right">W</th>
-                      <th className="px-4 py-3 text-right">D</th>
-                      <th className="px-4 py-3 text-right">L</th>
-                      <th className="px-4 py-3 text-right">GF</th>
-                      <th className="px-4 py-3 text-right">GA</th>
-                      <th className="px-4 py-3 text-right">GD</th>
-                      <th className="px-4 py-3 text-right">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row, index) => (
-                      <tr
-                        key={row.team.id}
-                        className={`border-t border-white/10 transition-colors hover:bg-white/[0.04] ${
-                          index === 0 ? 'bg-amber-300/[0.06]' : ''
-                        }`}
-                      >
-                        <td className="px-4 py-4 font-black tabular-nums">
-                          <span className="inline-flex items-center gap-1.5">
-                            {index === 0 && <Crown size={14} className="text-amber-300" />}
-                            {index + 1}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4">
-                          <span className="inline-flex items-center gap-2 font-bold text-white">
-                            <TeamBadge team={row.team} size="sm" />
-                            <span className="truncate">{row.team.name}</span>
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 text-right tabular-nums">{row.played}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">{row.won}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">{row.drawn}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">{row.lost}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">{row.goals_for}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">{row.goals_against}</td>
-                        <td className="px-4 py-4 text-right tabular-nums">
-                          {row.goal_diff > 0 ? `+${row.goal_diff}` : row.goal_diff}
-                        </td>
-                        <td className="px-4 py-4 text-right font-black tabular-nums text-emerald-300">{row.points}</td>
-                      </tr>
+            <div className="overflow-hidden rounded-3xl bg-pitch-800">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-pitch-950 text-xs font-extrabold uppercase tracking-wide text-pitch-300">
+                  <tr>
+                    <th className="w-10 py-3 pl-4 pr-2">#</th>
+                    <th className="w-full px-2 py-3">Team</th>
+                    {cols.map((c) => (
+                      <th key={c.key} className={cell(c.wide)}>
+                        {c.label}
+                      </th>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                    <th className="w-14 py-3 pl-2 pr-4 text-right">Pts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, index) => (
+                    <tr key={row.team.id} className={index % 2 === 1 ? 'bg-pitch-900/40' : ''}>
+                      <td className="py-3 pl-4 pr-2 font-display text-xl font-extrabold tabular-nums">
+                        <span className={index === 0 ? 'text-gold' : ''}>{index + 1}</span>
+                      </td>
+                      <td className="w-full max-w-0 px-2 py-3">
+                        <span className="flex items-center gap-2 font-bold">
+                          <TeamBadge team={row.team} size="sm" />
+                          <span className="truncate">{shortTeamName(row.team.name)}</span>
+                        </span>
+                      </td>
+                      {cols.map((c) => (
+                        <td key={c.key} className={cell(c.wide)}>
+                          {c.key === 'goal_diff' && row.goal_diff > 0 ? `+${row.goal_diff}` : row[c.key]}
+                        </td>
+                      ))}
+                      <td className="py-3 pl-2 pr-4 text-right font-display text-xl font-extrabold tabular-nums text-gold">{row.points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
+          <p className="text-xs text-pitch-300">
+            Unofficial: worked out from the results we&apos;ve synced, not the competition&apos;s own records, so no point
+            deductions or postponement rules.
+          </p>
         </>
       )}
     </div>

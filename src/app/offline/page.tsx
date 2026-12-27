@@ -8,14 +8,12 @@ export const metadata = {
 
 export default function OfflinePage() {
   return (
-    <section className="card-gradient mx-auto max-w-2xl rounded-3xl border border-white/10 p-6 text-center shadow-glow sm:p-8">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl border border-amber-300/30 bg-amber-300/10 text-amber-100">
+    <section className="mx-auto max-w-xl rounded-3xl bg-pitch-800 p-6 text-center">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-pitch-950 text-gold">
         <WifiOff size={30} aria-hidden="true" />
       </div>
-      <h1 className="mt-6 text-3xl font-black tracking-tight sm:text-4xl">You&apos;re offline</h1>
-      <p className="mx-auto mt-3 max-w-lg text-gray-300">
-        Reconnect to create predictions, load profiles, refresh leaderboards, or generate AI verdicts.
-      </p>
+      <h1 className="mt-5 font-display text-5xl font-extrabold uppercase leading-none">You&apos;re offline</h1>
+      <p className="mx-auto mt-3 max-w-sm text-pitch-200">Reconnect to make picks, check the tables and get your AI verdicts.</p>
       <Link href="/" className="btn btn-primary mt-6 px-6 py-3">
         Try again
       </Link>
