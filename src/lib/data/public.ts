@@ -14,8 +14,10 @@ import { getStandings, type StandingsRow } from '@/lib/standings';
 import { createPublicClient } from '@/lib/supabase/public';
 import { fetchAllPages } from '@/lib/supabase/queries';
 import type { SixTableRow } from '@/lib/tables';
+import { CLUB_LEAGUES, competitionForLeague, type ClubLeague } from '@/lib/clubs';
+import { shortTeamName } from '@/lib/utils';
 import { getTeamForm as fetchTeamForm, type TeamForm } from '@/lib/team-form';
-import type { Competition, MatchWithTeams } from '@/lib/types';
+import type { Competition, MatchWithTeams, Team } from '@/lib/types';
 
 export const MATCHES_TAG = 'matches';
 export const LEADERBOARD_TAG = 'leaderboard';
@@ -332,6 +334,42 @@ export const getRounds = cached(
     });
   },
   'rounds',
+  [MATCHES_TAG],
+  [],
+);
+
+export type LeagueClubs = { league: ClubLeague; label: string; teams: Team[] };
+
+/** Clubs a player can pick, per league: every team with a fixture in that league's active season. */
+export const getLeagueClubs = cached(
+  async (): Promise<LeagueClubs[]> => {
+    const supabase = createPublicClient();
+    const competitions = await getCompetitions();
+    const out: LeagueClubs[] = [];
+    for (const l of CLUB_LEAGUES) {
+      const competition = competitionForLeague(competitions, l.league);
+      if (!competition) continue;
+      const fixtures = await fetchAllPages<{ home_team_id: string; away_team_id: string }>((from, to) =>
+        supabase
+          .from('matches')
+          .select('home_team_id, away_team_id')
+          .eq('competition_id', competition.id)
+          .order('id')
+          .range(from, to),
+      );
+      const ids = [...new Set(fixtures.flatMap((f) => [f.home_team_id, f.away_team_id]))];
+      if (ids.length === 0) continue;
+      const result = await supabase
+        .from('teams')
+        .select('id, name, country_code, group_name, emoji_flag, crest_url, is_national_team')
+        .in('id', ids);
+      const teams = (must(result, 'teams') ?? []) as Team[];
+      teams.sort((a, b) => shortTeamName(a.name).localeCompare(shortTeamName(b.name)));
+      out.push({ league: l.league, label: l.label, teams });
+    }
+    return out;
+  },
+  'league-clubs',
   [MATCHES_TAG],
   [],
 );

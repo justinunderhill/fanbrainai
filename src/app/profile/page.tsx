@@ -117,6 +117,17 @@ export default async function ProfilePage() {
 
       <NextActionCard action={nextAction} />
 
+      <Link
+        href="/clubs"
+        className="flex items-center justify-between gap-3 rounded-3xl border border-white/10 bg-gray-950/45 px-5 py-4 hover:bg-white/[0.04]"
+      >
+        <span>
+          <span className="block font-bold text-white">Your clubs</span>
+          <span className="block text-sm text-gray-400">Pick or change your PSL and Premier League clubs.</span>
+        </span>
+        <span className="text-sm font-bold text-emerald-300">Change</span>
+      </Link>
+
       <NotificationSettings />
 
       {!profile ? (

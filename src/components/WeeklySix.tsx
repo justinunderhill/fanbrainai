@@ -67,6 +67,7 @@ export function WeeklySix({
   initialBigCall,
   brainLocked,
   brainPicks,
+  clubTeamIds = [],
 }: {
   roundId: string;
   matches: SixMatch[];
@@ -75,6 +76,8 @@ export function WeeklySix({
   brainLocked: boolean;
   /** Only picks for matches that have kicked off; the database hides the rest. */
   brainPicks: SixBrainPick[];
+  /** The player's favourite clubs, to flag their matches. */
+  clubTeamIds?: string[];
 }) {
   const { user, loading: authLoading } = useAuth();
   const signedIn = Boolean(user);
@@ -272,7 +275,7 @@ export function WeeklySix({
 
   const circumference = 2 * Math.PI * 26;
   const ctaLabel = !signedIn
-    ? 'Sign in to lock in your six'
+    ? 'Join free to lock in your six'
     : dirty.length > 0
       ? toGo === 0
         ? 'Lock in my six'
@@ -392,6 +395,9 @@ export function WeeklySix({
                 <span className="uppercase tracking-wide">{competitionLabel(m.competition.code, m.competition.name)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{dayTime.format(new Date(m.kickoff_time))}</span>
+                {(clubTeamIds.includes(m.home_team.id) || clubTeamIds.includes(m.away_team.id)) && (
+                  <span className="rounded-full bg-chalk px-2 py-0.5 text-ink">Your club</span>
+                )}
                 <span className="flex-1" />
                 {locked && (
                   <span className="flex items-center gap-1 rounded-full bg-pitch-950 px-2 py-0.5 text-pitch-200">
@@ -524,7 +530,7 @@ export function WeeklySix({
           </button>
         ) : (
           <Link
-            href="/auth?next=/six"
+            href="/auth?mode=signup&next=/six"
             className="flex h-14 items-center justify-center rounded-2xl bg-gold font-display text-2xl font-extrabold uppercase tracking-wide text-ink hover:bg-gold-light"
           >
             {ctaLabel}

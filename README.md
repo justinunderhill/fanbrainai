@@ -114,6 +114,11 @@ both counting Weekly Six picks only, with the Brain as a row. They come from
 the `six_table()` database function. `/leaderboard` is the all-time board
 across every pick.
 
+Sign-up is three steps: account, pick your club (`/clubs`, one PSL and one
+Premier League club, stored in `user_clubs`), then the first Weekly Six.
+Club matches are flagged on `/six`, and ones outside the six are listed as
+side picks.
+
 AI never awards points. `src/lib/scoring.ts` is the deterministic source of truth.
 
 ## Post-result recap ("return moment")
