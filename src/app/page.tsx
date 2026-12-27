@@ -152,7 +152,7 @@ export default async function Home() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/six" className="btn btn-primary px-6 py-3 text-base">Play the Weekly Six</Link>
-            <Link href="/leaderboard" className="btn btn-ghost px-6 py-3 text-base">View leaderboard</Link>
+            <Link href="/tables" className="btn btn-ghost px-6 py-3 text-base">View the tables</Link>
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-gray-950/55 p-4 backdrop-blur">

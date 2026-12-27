@@ -12,7 +12,7 @@ const NAV_LINKS = [
   { href: '/matches', label: 'Matches' },
   { href: '/table', label: 'Table' },
   { href: '/predictions', label: 'My Picks' },
-  { href: '/leaderboard', label: 'Leaderboard' },
+  { href: '/tables', label: 'Tables' },
   { href: '/leagues', label: 'Leagues' },
   { href: '/profile', label: 'Profile' },
 ];

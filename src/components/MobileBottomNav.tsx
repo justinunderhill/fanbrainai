@@ -9,7 +9,7 @@ const ITEMS = [
   { href: '/six', label: 'Six', icon: Target },
   { href: '/matches', label: 'Matches', icon: Trophy },
   { href: '/predictions', label: 'Picks', icon: ListChecks },
-  { href: '/leaderboard', label: 'Board', icon: Medal },
+  { href: '/tables', label: 'Tables', icon: Medal },
   { href: '/profile', label: 'Profile', icon: BrainCircuit },
 ];
 

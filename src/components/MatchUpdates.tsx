@@ -16,7 +16,7 @@ export function MatchUpdates() {
 
   useEffect(() => {
     const resultsPage = pathname === '/' || pathname === '/table' || pathname === '/predictions' ||
-      pathname === '/leaderboard' || pathname === '/matches' || pathname.startsWith('/matches/');
+      pathname === '/leaderboard' || pathname === '/tables' || pathname === '/six' || pathname === '/matches' || pathname.startsWith('/matches/');
     if (!resultsPage) return;
 
     let lastRefresh = 0;

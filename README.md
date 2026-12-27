@@ -109,6 +109,11 @@ game, plus home advantage). Its most confident pick is its Big Call. The AI
 only writes a one-line quip per pick. Picks stay hidden until kickoff and are
 scored by the same code as everyone else's.
 
+`/tables` shows the round table (resets each Monday) and the season table,
+both counting Weekly Six picks only, with the Brain as a row. They come from
+the `six_table()` database function. `/leaderboard` is the all-time board
+across every pick.
+
 AI never awards points. `src/lib/scoring.ts` is the deterministic source of truth.
 
 ## Post-result recap ("return moment")

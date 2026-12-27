@@ -80,6 +80,9 @@ export default async function LeaderboardPage({
             <Link href="/leagues" className="mt-3 inline-block text-sm font-bold text-emerald-300 underline-offset-2 hover:underline">
               Your private leagues
             </Link>
+            <Link href="/tables" className="ml-4 mt-3 inline-block text-sm font-bold text-emerald-300 underline-offset-2 hover:underline">
+              Weekly Six tables
+            </Link>
             <CollapsibleShare
               className="mt-4"
               buttonLabel="Share the leaderboard"

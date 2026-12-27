@@ -13,6 +13,7 @@ import { unstable_cache } from 'next/cache';
 import { getStandings, type StandingsRow } from '@/lib/standings';
 import { createPublicClient } from '@/lib/supabase/public';
 import { fetchAllPages } from '@/lib/supabase/queries';
+import type { SixTableRow } from '@/lib/tables';
 import { getTeamForm as fetchTeamForm, type TeamForm } from '@/lib/team-form';
 import type { Competition, MatchWithTeams } from '@/lib/types';
 
@@ -286,3 +287,52 @@ export const getLeaderboard = cached(
   [LEADERBOARD_TAG],
   [],
 );
+
+/**
+ * Weekly Six table for rounds p_from..p_to (one round, or the season so far),
+ * optionally only counting matches that kicked off before `before`.
+ */
+export const getSixTable = cached(
+  async (from: number, to: number, before: string | null): Promise<SixTableRow[]> => {
+    const supabase = createPublicClient();
+    const { data, error } = await supabase.rpc('six_table', { p_from: from, p_to: to, p_before: before });
+    if (error) throw new Error(`six_table: ${error.message}`);
+    return (data ?? []) as SixTableRow[];
+  },
+  'six-table',
+  [LEADERBOARD_TAG, MATCHES_TAG],
+  [],
+);
+
+export type RoundSummary = {
+  number: number;
+  startsAt: string;
+  endsAt: string;
+  /** Kickoff of the most recent finished Weekly Six match in this round, if any. */
+  lastResultAt: string | null;
+};
+
+/** Every round that has started or is about to, with when its latest result came in. */
+export const getRounds = cached(
+  async (): Promise<RoundSummary[]> => {
+    const supabase = createPublicClient();
+    const { data, error } = await supabase
+      .from('rounds')
+      .select('number, starts_at, ends_at, round_matches(match:matches(status, kickoff_time))')
+      .order('number');
+    if (error) throw new Error(`rounds: ${error.message}`);
+    type Row = { number: number; starts_at: string; ends_at: string; round_matches: { match: { status: string; kickoff_time: string } | null }[] };
+    return ((data ?? []) as unknown as Row[]).map((r) => {
+      const finals = r.round_matches
+        .map((rm) => rm.match)
+        .filter((m): m is { status: string; kickoff_time: string } => Boolean(m && m.status === 'final'))
+        .map((m) => m.kickoff_time)
+        .sort();
+      return { number: r.number, startsAt: r.starts_at, endsAt: r.ends_at, lastResultAt: finals.at(-1) ?? null };
+    });
+  },
+  'rounds',
+  [MATCHES_TAG],
+  [],
+);
+
