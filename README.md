@@ -102,6 +102,13 @@ points (stored in `predictions.bonus_points`). To pin a match into a round,
 insert a `round_matches` row with `source = 'admin'`; the sync only fills empty
 slots and never removes a match.
 
+The Brain plays every round too. Three hours before a round's first kickoff
+the sync locks its six picks from a small stats model over the stored league
+tables (`src/lib/brain.ts`: expected goals from goals scored and conceded per
+game, plus home advantage). Its most confident pick is its Big Call. The AI
+only writes a one-line quip per pick. Picks stay hidden until kickoff and are
+scored by the same code as everyone else's.
+
 AI never awards points. `src/lib/scoring.ts` is the deterministic source of truth.
 
 ## Post-result recap ("return moment")

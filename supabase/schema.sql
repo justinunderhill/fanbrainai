@@ -670,6 +670,8 @@ create table if not exists public.rounds (
   number int not null unique,
   starts_at timestamptz not null unique,
   ends_at timestamptz not null,
+  -- Set when the Brain locks its picks for the round (migration 0016).
+  brain_locked_at timestamptz,
   created_at timestamptz not null default now(),
   check (ends_at > starts_at)
 );
@@ -766,3 +768,36 @@ $$;
 
 revoke execute on function public.set_big_call(uuid, uuid) from public, anon;
 grant execute on function public.set_big_call(uuid, uuid) to authenticated;
+
+-- ============================================================================
+-- Beat the Brain (migration 0016): FanBrain's own picks for each Weekly Six
+-- match, from the stats model in src/lib/brain.ts. Hidden until kickoff.
+-- ============================================================================
+
+create table if not exists public.brain_picks (
+  round_id uuid not null,
+  match_id uuid not null,
+  predicted_home_score int not null check (predicted_home_score between 0 and 15),
+  predicted_away_score int not null check (predicted_away_score between 0 and 15),
+  predicted_winner_team_id uuid references public.teams(id),
+  is_big_call boolean not null default false,
+  quip text,
+  points_awarded int not null default 0,
+  bonus_points int not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (round_id, match_id),
+  foreign key (round_id, match_id) references public.round_matches(round_id, match_id) on delete cascade
+);
+
+create unique index if not exists brain_picks_one_big_call on public.brain_picks(round_id) where is_big_call;
+create index if not exists brain_picks_match_id_idx on public.brain_picks(match_id);
+
+alter table public.brain_picks enable row level security;
+
+create policy "Public can read brain picks after kickoff" on public.brain_picks
+  for select using (
+    exists (select 1 from public.matches m where m.id = match_id and m.kickoff_time <= now())
+  );
+
+revoke all on public.brain_picks from anon, authenticated;
+grant select on public.brain_picks to anon, authenticated;

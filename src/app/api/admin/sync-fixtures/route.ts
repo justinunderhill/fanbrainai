@@ -9,6 +9,7 @@ import { buildApiFootballUpserts } from '@/lib/fixtures/api-football';
 import type { AdapterResult, CompetitionRef, MatchRow, TeamRow } from '@/lib/fixtures/types';
 import { scorePrediction, winnerSide } from '@/lib/scoring';
 import { ensureRounds } from '@/lib/rounds';
+import { ensureBrainPicks, settleBrainPicks } from '@/lib/brain';
 import { sendResultNotifications } from '@/lib/notifications/send-result-notifications';
 import { sendPredictionReminders } from '@/lib/notifications/send-prediction-reminders';
 
@@ -156,12 +157,31 @@ async function run(request: Request) {
     roundsFilled = { error: (error as Error).message };
   }
 
+  // Lock the Brain's picks for rounds starting within three hours.
+  let brainPicksMade: Record<number, number> | { error: string } = {};
+  try {
+    brainPicksMade = await ensureBrainPicks(supabase);
+  } catch (error) {
+    console.error('ensureBrainPicks failed', error);
+    brainPicksMade = { error: (error as Error).message };
+  }
+
   // Settle points for every prediction on a final match with a known score.
   let settlement: { finalPredictions: number; scored: number };
   try {
     settlement = await settlePredictions(supabase);
   } catch (error) {
     return NextResponse.json({ error: `settle: ${(error as Error).message}` }, { status: 500 });
+  }
+
+  // The Brain's picks are scored by the same rules. Wrapped so a problem here
+  // never blocks players' points or notifications.
+  let brainScored: number | { error: string } = 0;
+  try {
+    brainScored = await settleBrainPicks(supabase);
+  } catch (error) {
+    console.error('settleBrainPicks failed', error);
+    brainScored = { error: (error as Error).message };
   }
 
   // Points may have moved: expire the cached leaderboard too.
@@ -194,6 +214,8 @@ async function run(request: Request) {
     finalPredictions: settlement.finalPredictions,
     predictionsScored: settlement.scored,
     roundsFilled,
+    brainPicksMade,
+    brainScored,
     notifications,
     reminders,
     ...(purgeSeed ? { purgedSeedMatches: purgedMatches, purgedSeedTeams: purgedTeams } : {}),

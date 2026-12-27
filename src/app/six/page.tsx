@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SetupNotice } from '@/components/SetupNotice';
-import { WeeklySix, type SixMatch, type SixPrediction } from '@/components/WeeklySix';
+import { WeeklySix, type SixBrainPick, type SixMatch, type SixPrediction } from '@/components/WeeklySix';
 import { roundNumberAt } from '@/lib/rounds';
 import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
@@ -18,6 +18,7 @@ type RoundRow = {
   number: number;
   starts_at: string;
   ends_at: string;
+  brain_locked_at: string | null;
   round_matches: { match: SixMatch | null }[];
 };
 
@@ -50,7 +51,7 @@ export default async function SixPage({ searchParams }: { searchParams: Promise<
     supabase
       .from('rounds')
       .select(
-        `id, number, starts_at, ends_at, round_matches(match:matches(${MATCH_WITH_TEAMS_SELECT}, competition:competitions(code, name)))`,
+        `id, number, starts_at, ends_at, brain_locked_at, round_matches(match:matches(${MATCH_WITH_TEAMS_SELECT}, competition:competitions(code, name)))`,
       )
       .gte('number', current - 1)
       .lte('number', current + 1)
@@ -84,6 +85,13 @@ export default async function SixPage({ searchParams }: { searchParams: Promise<
     .map((rm) => rm.match)
     .filter((m): m is SixMatch => Boolean(m))
     .sort((a, b) => a.kickoff_time.localeCompare(b.kickoff_time) || a.id.localeCompare(b.id));
+
+  // Row-level security only returns the Brain's picks for matches that have kicked off.
+  const { data: brainData } = await supabase
+    .from('brain_picks')
+    .select('match_id, predicted_home_score, predicted_away_score, is_big_call, quip, points_awarded, bonus_points')
+    .eq('round_id', round.id);
+  const brainPicks = (brainData ?? []) as SixBrainPick[];
 
   let predictions: SixPrediction[] = [];
   let bigCall: string | null = null;
@@ -131,7 +139,15 @@ export default async function SixPage({ searchParams }: { searchParams: Promise<
         )}
       </div>
       <div className="mt-4">
-        <WeeklySix key={round.id} roundId={round.id} matches={matches} predictions={predictions} initialBigCall={bigCall} />
+        <WeeklySix
+          key={round.id}
+          roundId={round.id}
+          matches={matches}
+          predictions={predictions}
+          initialBigCall={bigCall}
+          brainLocked={Boolean(round.brain_locked_at)}
+          brainPicks={brainPicks}
+        />
       </div>
       <p className="mx-auto mt-2 max-w-xl text-center text-sm text-pitch-300">
         Points: 5 for the exact score, 4 for the right result and margin, 3 for the right result, 1 for one team&apos;s goals.

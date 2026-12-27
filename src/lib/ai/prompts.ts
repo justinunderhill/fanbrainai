@@ -86,3 +86,52 @@ ${params.predictionSummary}
 Return JSON with keys: personality_type, logic_score, chaos_score, loyalty_score, risk_score, summary.
 Scores must be integers from 0 to 100. Return only the JSON object.`;
 }
+
+/** Strict JSON schema for the Brain's quips: one short line per pick, keyed by index. */
+export const BRAIN_QUIPS_SCHEMA = {
+  type: 'object',
+  properties: {
+    quips: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { index: { type: 'integer' }, quip: { type: 'string' } },
+        required: ['index', 'quip'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['quips'],
+  additionalProperties: false,
+} as const;
+
+/**
+ * One-line trash talk for the Brain's Weekly Six picks. The scores were already
+ * chosen by the stats model in src/lib/brain.ts; the AI only comments on them,
+ * using the table facts supplied and nothing else.
+ */
+export function buildBrainQuipsPrompt(
+  picks: { index: number; home: string; away: string; pick: string; homeLine: string; awayLine: string; bigCall: boolean }[],
+) {
+  const lines = picks
+    .map(
+      (p) =>
+        `${p.index}. ${p.home} vs ${p.away}. The Brain's pick: ${p.home} ${p.pick} ${p.away}${p.bigCall ? ' (its Big Call, double points)' : ''}.\n` +
+        `   ${p.home}: ${p.homeLine}.\n   ${p.away}: ${p.awayLine}.`,
+    )
+    .join('\n');
+  return `You are The Brain, FanBrain's cocky but likeable football prediction machine. Fans try to beat your score every week. You have already made your picks; now give each one a short line of trash talk that fans will see once the match kicks off.
+
+Rules:
+- 8 to 20 words per line. Confident, playful, a bit smug, never mean.
+- Back the pick with the table facts given below, or with pure swagger. Do not mention injuries, players, managers, lineups, team news or anything not listed here.
+- No betting language: never say odds, bet, stake, wager, banker or payout.
+- No profanity, slurs or insults about people or places.
+- Don't claim certainty; a wink is fine.
+- If a pick is your Big Call, sound extra sure about it.
+
+Picks:
+${lines}
+
+Return one quip for every index.`;
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, Lock, Minus, Plus, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Brain, Loader2, Lock, Minus, Plus, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { TeamBadge } from '@/components/TeamBadge';
 import { createClient } from '@/lib/supabase/browser';
@@ -18,6 +18,16 @@ export type SixPrediction = {
   predicted_home_score: number;
   predicted_away_score: number;
   predicted_winner_team_id: string | null;
+  points_awarded: number;
+  bonus_points: number;
+};
+
+export type SixBrainPick = {
+  match_id: string;
+  predicted_home_score: number;
+  predicted_away_score: number;
+  is_big_call: boolean;
+  quip: string | null;
   points_awarded: number;
   bonus_points: number;
 };
@@ -55,11 +65,16 @@ export function WeeklySix({
   matches,
   predictions,
   initialBigCall,
+  brainLocked,
+  brainPicks,
 }: {
   roundId: string;
   matches: SixMatch[];
   predictions: SixPrediction[];
   initialBigCall: string | null;
+  brainLocked: boolean;
+  /** Only picks for matches that have kicked off; the database hides the rest. */
+  brainPicks: SixBrainPick[];
 }) {
   const { user, loading: authLoading } = useAuth();
   const signedIn = Boolean(user);
@@ -128,6 +143,17 @@ export function WeeklySix({
   const nextLock = openMatches[0] ? dayTime.format(new Date(openMatches[0].kickoff_time)) : null;
   const roundPoints = predictions.reduce((sum, p) => sum + p.points_awarded + p.bonus_points, 0);
   const anySettled = matches.some((m) => m.status === 'final' && predictionByMatch.has(m.id));
+  const brainByMatch = useMemo(() => new Map(brainPicks.map((b) => [b.match_id, b])), [brainPicks]);
+  const finals = matches.filter((m) => m.status === 'final');
+  const youScore = finals.reduce((sum, m) => {
+    const p = predictionByMatch.get(m.id);
+    return sum + (p ? p.points_awarded + p.bonus_points : 0);
+  }, 0);
+  const brainScore = finals.reduce((sum, m) => {
+    const b = brainByMatch.get(m.id);
+    return sum + (b ? b.points_awarded + b.bonus_points : 0);
+  }, 0);
+  const gap = youScore - brainScore;
 
   function update(matchId: string, side: 'home' | 'away', delta: number) {
     setMessage(null);
@@ -305,6 +331,40 @@ export function WeeklySix({
         </button>
       </section>
 
+      {finals.length > 0 && brainPicks.length > 0 ? (
+        <section className="mt-3 grid grid-cols-2 gap-2.5" aria-label="You against the Brain">
+          <div className="rounded-3xl bg-pitch-800 px-4 py-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-pitch-300">You</p>
+            <p className="font-display text-5xl font-extrabold leading-none text-gold">{youScore}</p>
+          </div>
+          <div className="rounded-3xl bg-coral px-4 py-3 text-coral-ink">
+            <p className="text-xs font-bold uppercase tracking-wide">The Brain</p>
+            <p className="font-display text-5xl font-extrabold leading-none">{brainScore}</p>
+          </div>
+          <p className="col-span-2 text-center text-sm font-semibold text-pitch-200">
+            {gap > 0
+              ? `You're ${gap} ahead of the Brain so far.`
+              : gap < 0
+                ? `The Brain leads by ${-gap}. Still time to catch it.`
+                : 'Level with the Brain so far.'}
+          </p>
+        </section>
+      ) : (
+        <section className="mt-3 flex items-center gap-3 rounded-3xl bg-coral px-4 py-3.5 text-coral-ink">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-coral-ink text-coral">
+            <Brain size={22} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-extrabold">{brainLocked ? 'The Brain has locked its six' : 'Can you beat the Brain?'}</p>
+            <p className="text-sm font-medium">
+              {brainLocked
+                ? 'Each of its picks shows at kickoff. Beat its total to win the round.'
+                : 'It picks three hours before the first kickoff, from the league tables. Its picks show at kickoff.'}
+            </p>
+          </div>
+        </section>
+      )}
+
       <ol className="mt-4 flex flex-col gap-3">
         {matches.map((m) => {
           const pick = picks[m.id];
@@ -316,6 +376,7 @@ export function WeeklySix({
           const settled = m.status === 'final' && prediction && saved[m.id];
           const badge = settled ? pointsBadge(prediction.points_awarded) : null;
           const showAdvance = m.is_knockout && done && pick.home === pick.away && !locked;
+          const brain = brainByMatch.get(m.id);
           const teams = [
             { team: m.home_team, side: 'home' as const, value: pick?.home },
             { team: m.away_team, side: 'away' as const, value: pick?.away },
@@ -398,6 +459,17 @@ export function WeeklySix({
                       {shortTeamName(team.name)}
                     </button>
                   ))}
+                </div>
+              )}
+
+              {brain && (
+                <div className="mt-3 rounded-2xl bg-coral px-3 py-2 text-coral-ink">
+                  <p className="text-sm font-extrabold">
+                    The Brain: {brain.predicted_home_score}-{brain.predicted_away_score}
+                    {brain.is_big_call ? ' · 2x Big Call' : ''}
+                    {m.status === 'final' ? ` · +${brain.points_awarded + brain.bonus_points}` : ''}
+                  </p>
+                  {brain.quip && <p className="mt-0.5 text-sm">&ldquo;{brain.quip}&rdquo;</p>}
                 </div>
               )}
 
