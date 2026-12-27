@@ -74,3 +74,23 @@ export function getOutcome(homeScore: number, awayScore: number) {
   if (awayScore > homeScore) return 'AWAY';
   return 'DRAW';
 }
+
+const SHORT_TEAM_NAMES: Record<string, string> = {
+  'Manchester United': 'Man United',
+  'Manchester City': 'Man City',
+  'Brighton & Hove Albion': 'Brighton',
+  'Tottenham Hotspur': 'Tottenham',
+  'Nottingham Forest': 'Nottm Forest',
+  'Wolverhampton Wanderers': 'Wolves',
+  'West Ham United': 'West Ham',
+  'Newcastle United': 'Newcastle',
+  'Leeds United': 'Leeds',
+  'Mamelodi Sundowns': 'Sundowns',
+  'Paris Saint-Germain': 'PSG',
+};
+
+/** A name that fits a phone card: "Brighton & Hove Albion FC" becomes "Brighton". */
+export function shortTeamName(name: string): string {
+  const trimmed = name.replace(/^(AFC|FC)\s+/, '').replace(/\s+(AFC|FC|CF)$/, '').trim();
+  return SHORT_TEAM_NAMES[trimmed] ?? trimmed;
+}

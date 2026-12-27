@@ -151,7 +151,7 @@ export default async function Home() {
             FanBrain AI turns match predictions into AI verdicts, safe roasts, post-match debriefs, and dynamic fan personalities. No betting. Just football brains, chaos, and bragging rights.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/matches" className="btn btn-primary px-6 py-3 text-base">Start predicting</Link>
+            <Link href="/six" className="btn btn-primary px-6 py-3 text-base">Play the Weekly Six</Link>
             <Link href="/leaderboard" className="btn btn-ghost px-6 py-3 text-base">View leaderboard</Link>
           </div>
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -186,6 +186,18 @@ export default async function Home() {
           )}
         </div>
       </section>
+
+      <Link
+        href="/six"
+        className="flex items-center gap-4 rounded-3xl bg-pitch-800 p-5 text-chalk transition-colors hover:bg-pitch-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+      >
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gold font-display text-3xl font-extrabold text-ink">6</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-3xl font-extrabold uppercase leading-none">Your Weekly Six</span>
+          <span className="mt-1 block text-sm text-pitch-200">Six big matches this week. Call the scores, pick one for double points.</span>
+        </span>
+        <span className="hidden rounded-2xl bg-gold px-4 py-2 font-bold text-ink sm:block">Play</span>
+      </Link>
 
       {nextAction && <NextActionCard action={nextAction} />}
 

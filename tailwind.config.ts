@@ -4,6 +4,27 @@ const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
+      // Season 2 palette: pitch greens, gold for the player, coral for the Brain.
+      colors: {
+        pitch: {
+          950: '#0B2F22',
+          900: '#0E3B2B',
+          800: '#164A37',
+          700: '#1E5A43',
+          600: '#24604A',
+          500: '#3E7A62',
+          400: '#6E9C86',
+          300: '#A8C5B5',
+          200: '#C9DDD2',
+        },
+        gold: { DEFAULT: '#FFC93C', light: '#FFE08A' },
+        coral: { DEFAULT: '#FF6B5A', ink: '#2A0B07' },
+        chalk: '#F4F1E8',
+        ink: '#0B1F17',
+      },
+      fontFamily: {
+        display: ['var(--font-display)', 'system-ui', 'sans-serif'],
+      },
       boxShadow: {
         glow: '0 0 60px rgba(34, 197, 94, 0.18)',
         'glow-strong': '0 0 28px rgba(52, 211, 153, 0.45)',
@@ -33,6 +54,11 @@ const config: Config = {
           '0%': { opacity: '1', transform: 'translateY(0) rotate(0deg)' },
           '100%': { opacity: '0', transform: 'translateY(240px) rotate(540deg)' },
         },
+        stamp: {
+          '0%': { opacity: '0', transform: 'scale(1.6) rotate(-8deg)' },
+          '60%': { opacity: '1', transform: 'scale(0.94) rotate(-8deg)' },
+          '100%': { opacity: '1', transform: 'scale(1) rotate(-8deg)' },
+        },
       },
       animation: {
         pop: 'pop 0.32s ease-out',
@@ -40,6 +66,7 @@ const config: Config = {
         'slide-up': 'slide-up 0.3s ease-out',
         'glow-pulse': 'glow-pulse 2.4s ease-in-out infinite',
         confetti: 'confetti 1.2s ease-out forwards',
+        stamp: 'stamp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)',
       },
     },
   },

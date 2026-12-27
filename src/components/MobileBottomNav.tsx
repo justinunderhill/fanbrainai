@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BrainCircuit, Home, ListChecks, Medal, Trophy, Users } from 'lucide-react';
+import { BrainCircuit, Home, ListChecks, Medal, Target, Trophy } from 'lucide-react';
 
 const ITEMS = [
   { href: '/', label: 'Home', icon: Home },
+  { href: '/six', label: 'Six', icon: Target },
   { href: '/matches', label: 'Matches', icon: Trophy },
   { href: '/predictions', label: 'Picks', icon: ListChecks },
   { href: '/leaderboard', label: 'Board', icon: Medal },
-  { href: '/leagues', label: 'Leagues', icon: Users },
   { href: '/profile', label: 'Profile', icon: BrainCircuit },
 ];
 

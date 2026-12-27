@@ -8,6 +8,7 @@ import { buildUpserts } from '@/lib/fixtures/football-data';
 import { buildApiFootballUpserts } from '@/lib/fixtures/api-football';
 import type { AdapterResult, CompetitionRef, MatchRow, TeamRow } from '@/lib/fixtures/types';
 import { scorePrediction, winnerSide } from '@/lib/scoring';
+import { ensureRounds } from '@/lib/rounds';
 import { sendResultNotifications } from '@/lib/notifications/send-result-notifications';
 import { sendPredictionReminders } from '@/lib/notifications/send-prediction-reminders';
 
@@ -145,6 +146,16 @@ async function run(request: Request) {
   // (lists, match pages, standings) so the next visit sees this run.
   revalidateTag(MATCHES_TAG, { expire: 0 });
 
+  // Create the current and next Weekly Six round and fill any empty slots.
+  // Wrapped so a round problem can never fail the fixture sync itself.
+  let roundsFilled: Record<number, number> | { error: string } = {};
+  try {
+    roundsFilled = await ensureRounds(supabase);
+  } catch (error) {
+    console.error('ensureRounds failed', error);
+    roundsFilled = { error: (error as Error).message };
+  }
+
   // Settle points for every prediction on a final match with a known score.
   let settlement: { finalPredictions: number; scored: number };
   try {
@@ -182,6 +193,7 @@ async function run(request: Request) {
     skippedDowngrades,
     finalPredictions: settlement.finalPredictions,
     predictionsScored: settlement.scored,
+    roundsFilled,
     notifications,
     reminders,
     ...(purgeSeed ? { purgedSeedMatches: purgedMatches, purgedSeedTeams: purgedTeams } : {}),
@@ -209,7 +221,10 @@ async function fetchCompetition(provider: string, competition: CompetitionRef): 
 
 type SettleRow = {
   id: string;
+  user_id: string;
+  match_id: string;
   points_awarded: number;
+  bonus_points: number;
   predicted_home_score: number;
   predicted_away_score: number;
   predicted_winner_team_id: string | null;
@@ -235,7 +250,7 @@ async function settlePredictions(supabase: SupabaseClient): Promise<{ finalPredi
     supabase
       .from('predictions')
       .select(
-        'id, points_awarded, predicted_home_score, predicted_away_score, predicted_winner_team_id, ' +
+        'id, user_id, match_id, points_awarded, bonus_points, predicted_home_score, predicted_away_score, predicted_winner_team_id, ' +
           'match:matches!inner(home_score, away_score, winner_team_id, home_team_id, away_team_id, kickoff_time)',
       )
       .eq('match.status', 'final')
@@ -246,7 +261,14 @@ async function settlePredictions(supabase: SupabaseClient): Promise<{ finalPredi
       .overrideTypes<SettleRow[], { merge: false }>(),
   );
 
-  const idsByPoints = new Map<number, string[]>();
+  // A Big Call doubles that pick: the extra points go to bonus_points so
+  // points_awarded keeps meaning "base points" for badges and counts.
+  const bigCalls = await fetchAllPages<{ user_id: string; match_id: string }>((from, to) =>
+    supabase.from('big_calls').select('user_id, match_id').order('user_id').order('round_id').range(from, to),
+  );
+  const bigCallKeys = new Set(bigCalls.map((b) => `${b.user_id}:${b.match_id}`));
+
+  const idsByPoints = new Map<string, string[]>();
   for (const row of rows) {
     const { match } = row;
     const points = scorePrediction({
@@ -258,17 +280,23 @@ async function settlePredictions(supabase: SupabaseClient): Promise<{ finalPredi
       actualWinnerSide: winnerSide(match.winner_team_id, match.home_team_id, match.away_team_id),
       predictedWinnerSide: winnerSide(row.predicted_winner_team_id, match.home_team_id, match.away_team_id),
     });
-    if (points !== row.points_awarded) {
-      const ids = idsByPoints.get(points) ?? [];
+    const bonus = bigCallKeys.has(`${row.user_id}:${row.match_id}`) ? points : 0;
+    if (points !== row.points_awarded || bonus !== row.bonus_points) {
+      const key = `${points}:${bonus}`;
+      const ids = idsByPoints.get(key) ?? [];
       ids.push(row.id);
-      idsByPoints.set(points, ids);
+      idsByPoints.set(key, ids);
     }
   }
 
   let scored = 0;
-  for (const [points, ids] of idsByPoints) {
+  for (const [key, ids] of idsByPoints) {
+    const [points, bonus] = key.split(':').map(Number);
     for (const batch of chunk(ids)) {
-      const { error } = await supabase.from('predictions').update({ points_awarded: points }).in('id', batch);
+      const { error } = await supabase
+        .from('predictions')
+        .update({ points_awarded: points, bonus_points: bonus })
+        .in('id', batch);
       if (error) throw new Error(`points update: ${error.message}`);
       scored += batch.length;
     }

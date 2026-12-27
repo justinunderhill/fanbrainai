@@ -77,6 +77,9 @@ export default async function LeaderboardPage({
             </p>
             <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Leaderboard</h1>
             <p className="mt-3 text-gray-200">Points are deterministic. AI gets to talk. It does not get to score.</p>
+            <Link href="/leagues" className="mt-3 inline-block text-sm font-bold text-emerald-300 underline-offset-2 hover:underline">
+              Your private leagues
+            </Link>
             <CollapsibleShare
               className="mt-4"
               buttonLabel="Share the leaderboard"

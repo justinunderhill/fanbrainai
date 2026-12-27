@@ -93,6 +93,15 @@ Matches kicking off from 28 December 2026:
 
 Earlier matches keep the original rules (5 exact, 3 right result, 0 otherwise).
 
+### Weekly Six
+
+Each round (Monday to Sunday, SAST) every player gets the same six matches,
+chosen by the fixture sync from table positions and a rivalry list
+(`src/lib/rounds.ts`). One pick per round can be a Big Call, which doubles its
+points (stored in `predictions.bonus_points`). To pin a match into a round,
+insert a `round_matches` row with `source = 'admin'`; the sync only fills empty
+slots and never removes a match.
+
 AI never awards points. `src/lib/scoring.ts` is the deterministic source of truth.
 
 ## Post-result recap ("return moment")

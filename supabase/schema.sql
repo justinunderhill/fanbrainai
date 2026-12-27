@@ -93,6 +93,9 @@ create table public.predictions (
   locked_at timestamptz,
   -- Written only by the fixture sync (src/lib/scoring.ts). AI never awards points.
   points_awarded int not null default 0,
+  -- Extra points from a Weekly Six Big Call (equal to points_awarded when the
+  -- pick was the player's Big Call, else 0). Tables add the two together.
+  bonus_points int not null default 0,
   -- AI text, written server-side by the /api/ai/* routes only.
   ai_verdict text,
   ai_roast text,
@@ -207,7 +210,7 @@ as $$
   select
     p.user_id,
     coalesce(u.display_name, u.username, 'Anonymous fan') as display_name,
-    coalesce(sum(p.points_awarded), 0)::int as total_points,
+    coalesce(sum(p.points_awarded + p.bonus_points), 0)::int as total_points,
     count(*) filter (where p.points_awarded = 5)::int as exact_scores,
     count(*) filter (where p.points_awarded in (3, 4))::int as correct_outcomes,
     count(*)::int as total_predictions
@@ -581,7 +584,7 @@ begin
   select
     m.user_id,
     coalesce(u.display_name, u.username, 'Anonymous fan') as display_name,
-    coalesce(sum(p.points_awarded), 0)::int as total_points,
+    coalesce(sum(p.points_awarded + p.bonus_points), 0)::int as total_points,
     count(p.id) filter (where p.points_awarded = 5)::int as exact_scores,
     count(p.id) filter (where p.points_awarded in (3, 4))::int as correct_outcomes,
     count(p.id)::int as total_predictions
@@ -654,3 +657,112 @@ grant execute on function public.join_league(text) to authenticated;
 grant execute on function public.league_by_invite(text) to anon, authenticated;
 grant execute on function public.league_leaderboard(uuid) to authenticated;
 grant execute on function public.transfer_league_ownership(uuid, uuid) to authenticated;
+
+-- ============================================================================
+-- Weekly Six (migration 0015): rounds, the six shared matches per round, and
+-- one double-points Big Call per player per round. The fixture sync fills
+-- rounds (src/lib/rounds.ts); pin a match by inserting a round_matches row
+-- with source = 'admin'.
+-- ============================================================================
+
+create table if not exists public.rounds (
+  id uuid primary key default gen_random_uuid(),
+  number int not null unique,
+  starts_at timestamptz not null unique,
+  ends_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+
+create table if not exists public.round_matches (
+  round_id uuid not null references public.rounds(id) on delete cascade,
+  match_id uuid not null references public.matches(id) on delete cascade,
+  slot smallint not null check (slot between 1 and 6),
+  source text not null default 'auto' check (source in ('auto', 'admin')),
+  created_at timestamptz not null default now(),
+  primary key (round_id, match_id),
+  unique (round_id, slot)
+);
+
+create index if not exists round_matches_match_id_idx on public.round_matches(match_id);
+
+create table if not exists public.big_calls (
+  user_id uuid not null references public.users(id) on delete cascade,
+  round_id uuid not null references public.rounds(id) on delete cascade,
+  match_id uuid not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, round_id),
+  foreign key (round_id, match_id) references public.round_matches(round_id, match_id) on delete cascade
+);
+
+alter table public.rounds enable row level security;
+alter table public.round_matches enable row level security;
+alter table public.big_calls enable row level security;
+
+create policy "Public can read rounds" on public.rounds for select using (true);
+create policy "Public can read round matches" on public.round_matches for select using (true);
+create policy "Users can read own big calls" on public.big_calls for select using ((select auth.uid()) = user_id);
+
+revoke all on public.rounds from anon, authenticated;
+revoke all on public.round_matches from anon, authenticated;
+revoke all on public.big_calls from anon, authenticated;
+grant select on public.rounds to anon, authenticated;
+grant select on public.round_matches to anon, authenticated;
+grant select on public.big_calls to authenticated;
+
+-- Set, move or clear (p_match_id null) the caller's Big Call for a round.
+-- A Big Call can't be placed on a match that has kicked off, and once the
+-- chosen match kicks off it can't be moved or cleared.
+create or replace function public.set_big_call(p_round_id uuid, p_match_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_current uuid;
+  v_kickoff timestamptz;
+begin
+  if v_user is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  select match_id into v_current
+  from public.big_calls
+  where user_id = v_user and round_id = p_round_id
+  for update;
+
+  if v_current is not null and v_current is distinct from p_match_id then
+    select kickoff_time into v_kickoff from public.matches where id = v_current;
+    if v_kickoff <= now() then
+      raise exception 'Your Big Call is locked: that match has kicked off.';
+    end if;
+  end if;
+
+  if p_match_id is null then
+    delete from public.big_calls where user_id = v_user and round_id = p_round_id;
+    return;
+  end if;
+
+  if not exists (
+    select 1 from public.round_matches where round_id = p_round_id and match_id = p_match_id
+  ) then
+    raise exception 'That match is not in this round.';
+  end if;
+
+  select kickoff_time into v_kickoff from public.matches where id = p_match_id;
+  if v_kickoff <= now() then
+    raise exception 'That match has kicked off.';
+  end if;
+
+  insert into public.big_calls (user_id, round_id, match_id)
+  values (v_user, p_round_id, p_match_id)
+  on conflict (user_id, round_id)
+  do update set match_id = excluded.match_id, updated_at = now();
+end;
+$$;
+
+revoke execute on function public.set_big_call(uuid, uuid) from public, anon;
+grant execute on function public.set_big_call(uuid, uuid) to authenticated;

@@ -8,6 +8,7 @@ import { AuthNavLink } from '@/components/AuthNavLink';
 
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
+  { href: '/six', label: 'Weekly Six' },
   { href: '/matches', label: 'Matches' },
   { href: '/table', label: 'Table' },
   { href: '/predictions', label: 'My Picks' },
