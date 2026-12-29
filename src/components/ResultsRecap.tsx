@@ -90,7 +90,7 @@ export function ResultsRecap({
     };
   }, [newly, router]);
 
-  const pointsBanked = useMemo(() => newly.reduce((sum, s) => sum + s.prediction.points_awarded, 0), [newly]);
+  const pointsBanked = useMemo(() => newly.reduce((sum, s) => sum + s.prediction.points_awarded + (s.prediction.bonus_points ?? 0), 0), [newly]);
   const hasExact = useMemo(() => newly.some((s) => s.prediction.points_awarded >= 5), [newly]);
   const rankDelta = rank != null && stored.lastRank != null ? stored.lastRank - rank : null;
 
@@ -116,7 +116,7 @@ export function ResultsRecap({
         <Sparkles size={16} /> Results are in
       </p>
       <h2 className="mt-3 font-display text-4xl font-extrabold uppercase leading-none sm:text-5xl">
-        You banked <span className="text-gold tabular-nums">+{pointsBanked}</span> this round
+        You banked <span className="text-gold tabular-nums">+{pointsBanked}</span> since last time
       </h2>
       {rank != null && (
         <p className="mt-3 flex items-center gap-2 text-pitch-200">

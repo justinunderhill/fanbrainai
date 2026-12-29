@@ -10,6 +10,10 @@ import { fetchAllPages } from '@/lib/supabase/queries';
  * One missed round per calendar month is forgiven: it doesn't add to the
  * streak, but doesn't end it either. A round belongs to the month its Monday
  * falls in (SAST).
+ *
+ * Comeback: a streak of two or more that ends can be brought back once. The
+ * next round the player plays, however long they were away, restores its old
+ * length instead of starting at 1. If the restored streak ends too, it's gone.
  */
 export type StreakRound = {
   number: number;
@@ -27,6 +31,10 @@ export type RoundStreak = {
   month: string;
   /** Whether that month's free miss has been used on the current streak. */
   freeMissUsed: boolean;
+  /** Length of the ended streak that playing one round would bring back, if any. */
+  comeback: number | null;
+  /** This week's round is the one that brought the streak back. */
+  restored: boolean;
 };
 
 const monthName = new Intl.DateTimeFormat('en-ZA', { month: 'long', timeZone: 'Africa/Johannesburg' });
@@ -41,15 +49,28 @@ export function roundStreak(rounds: StreakRound[], played: Set<number>, current:
   let run = 0;
   let best = 0;
   let missedMonth: string | null = null;
+  let comeback: number | null = null;
+  let usedComeback = false;
+  let restoredIn: number | null = null;
   for (const round of started) {
     const month = monthKey.format(new Date(round.startsAt));
     if (played.has(round.number)) {
-      run += 1;
+      if (run === 0) usedComeback = comeback !== null;
+      if (comeback !== null) {
+        run = comeback;
+        comeback = null;
+        restoredIn = round.number;
+      } else {
+        run += 1;
+      }
       best = Math.max(best, run);
     } else if (round.number === current && round.open) {
       // Still time to play this one.
     } else if (run > 0) {
-      if (missedMonth === month) run = 0;
+      if (missedMonth === month) {
+        if (run >= 2 && !usedComeback) comeback = run;
+        run = 0;
+      }
       missedMonth = month;
     }
   }
@@ -61,6 +82,8 @@ export function roundStreak(rounds: StreakRound[], played: Set<number>, current:
     thisRound: played.has(latest.number) ? 'played' : latest.number === current && latest.open ? 'open' : 'missed',
     month: monthName.format(start),
     freeMissUsed: missedMonth === monthKey.format(start),
+    comeback,
+    restored: restoredIn === latest.number,
   };
 }
 

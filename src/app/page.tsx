@@ -3,6 +3,8 @@ import { ChevronRight, Clock, Crown } from 'lucide-react';
 import { MatchDayList, MatchRow, type RowFlags } from '@/components/MatchRow';
 import { NextActionCard } from '@/components/NextActionCard';
 import { ResultsRecap, type RecapItem } from '@/components/ResultsRecap';
+import { RoundRecapCard } from '@/components/RoundRecapCard';
+import { RoundStreakCard } from '@/components/RoundStreakCard';
 import { SetupNotice } from '@/components/SetupNotice';
 import { ShareButton } from '@/components/ShareButton';
 import { TeamBadge } from '@/components/TeamBadge';
@@ -15,6 +17,8 @@ import {
   getUpcomingCompetitionKickoff,
 } from '@/lib/data/public';
 import { buildNextAction, fetchNextUnpredictedMatch, type NextAction } from '@/lib/next-action';
+import { fetchRoundRecap, type RoundRecap } from '@/lib/round-recap';
+import { fetchRoundStreak, type RoundStreak } from '@/lib/round-streak';
 import { currentStreak } from '@/lib/scoring';
 import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
@@ -59,6 +63,8 @@ type FanData = {
   predicted: Set<string>;
   clubs: Set<string>;
   recap: { settled: RecapItem[]; rank: number | null; streak: { current: number; best: number } } | null;
+  roundRecap: RoundRecap | null;
+  roundStreak: RoundStreak | null;
 };
 
 async function getFanData(): Promise<FanData> {
@@ -71,12 +77,14 @@ async function getFanData(): Promise<FanData> {
       predicted: new Set(),
       clubs: new Set(),
       recap: null,
+      roundRecap: null,
+      roundStreak: null,
     };
   }
 
   // One light query covers counts, pending results and the streak; full rows
   // are only fetched for the handful of recent settled picks the recap shows.
-  const [picks, nextMatch, clubResult] = await Promise.all([
+  const [picks, nextMatch, clubResult, roundRecap, roundStreak] = await Promise.all([
     fetchAllPages<PickSummary>((from, to) =>
       supabase
         .from('predictions')
@@ -91,6 +99,8 @@ async function getFanData(): Promise<FanData> {
     }),
     fetchNextUnpredictedMatch(supabase),
     supabase.from('user_clubs').select('team_id').eq('user_id', userId),
+    fetchRoundRecap(supabase, userId),
+    fetchRoundStreak(supabase, userId),
   ]);
   const predicted = new Set(picks.map((p) => p.match_id));
   const clubs = new Set((clubResult.data ?? []).map((c: { team_id: string }) => c.team_id));
@@ -98,7 +108,7 @@ async function getFanData(): Promise<FanData> {
   const pendingCount = picks.filter((p) => p.match.status !== 'final').length;
   const nextAction = buildNextAction({ signedIn: true, predictionCount: picks.length, pendingCount, nextMatch });
   if (picks.length === 0) {
-    return { nextAction, predicted, clubs, recap: { settled: [], rank: null, streak: { current: 0, best: 0 } } };
+    return { nextAction, predicted, clubs, roundRecap, roundStreak, recap: { settled: [], rank: null, streak: { current: 0, best: 0 } } };
   }
 
   const settledPicks = picks
@@ -121,7 +131,7 @@ async function getFanData(): Promise<FanData> {
     .sort((a, b) => new Date(b.match.kickoff_time).getTime() - new Date(a.match.kickoff_time).getTime());
 
   const index = standings.findIndex((row) => row.user_id === userId);
-  return { nextAction, predicted, clubs, recap: { settled, rank: index >= 0 ? index + 1 : null, streak } };
+  return { nextAction, predicted, clubs, roundRecap, roundStreak, recap: { settled, rank: index >= 0 ? index + 1 : null, streak } };
 }
 
 export default async function Home() {
@@ -138,7 +148,7 @@ export default async function Home() {
   // Server component: renders once per request, so reading the clock here is safe.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
-  const { recap, nextAction, predicted, clubs } = fanData;
+  const { recap, roundRecap, roundStreak, nextAction, predicted, clubs } = fanData;
   const labels = new Map(competitions.map((c) => [c.id, competitionLabel(c.code, c.name)]));
   const flags = (m: MatchWithTeams): RowFlags => ({
     competition: labels.get(m.competition_id),
@@ -148,6 +158,12 @@ export default async function Home() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6">
+      {roundStreak?.comeback != null && (
+        <Link href="/six" className="rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">
+          <RoundStreakCard streak={roundStreak} />
+        </Link>
+      )}
+      {roundRecap && <RoundRecapCard recap={roundRecap} streak={roundStreak} />}
       {recap && recap.settled.length > 0 && <ResultsRecap settled={recap.settled} rank={recap.rank} streak={recap.streak} />}
 
       <section className="rounded-3xl bg-pitch-800 p-5 sm:p-8">
