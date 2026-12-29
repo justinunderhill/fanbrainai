@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import type { RoundRecap } from '@/lib/round-recap';
 import type { RoundStreak } from '@/lib/round-streak';
-import { ordinal } from '@/lib/tables';
+import { brainLine, ordinal } from '@/lib/tables';
 
 // The last round whose recap was closed on this device.
 const KEY = 'fanbrain:round-recap-closed';
@@ -37,13 +37,6 @@ function close(round: number) {
     // Storage unavailable: it stays closed for this visit only.
   }
   window.dispatchEvent(new Event(CHANGED));
-}
-
-function brainLine(points: number, brain: number) {
-  const gap = points - brain;
-  if (gap > 0) return `You beat the Brain by ${gap}`;
-  if (gap < 0) return `The Brain beat you by ${-gap}`;
-  return 'You drew with the Brain';
 }
 
 /** Last week's Weekly Six round, summed up. Shows on Home from Monday until it's closed or the next round ends. */

@@ -11,6 +11,7 @@ import { scorePrediction, winnerSide } from '@/lib/scoring';
 import { ensureRounds } from '@/lib/rounds';
 import { ensureBrainPicks, settleBrainPicks } from '@/lib/brain';
 import { sendResultNotifications } from '@/lib/notifications/send-result-notifications';
+import { sendRoundRecaps } from '@/lib/notifications/send-round-recaps';
 import { sendPredictionReminders } from '@/lib/notifications/send-prediction-reminders';
 
 export const runtime = 'nodejs';
@@ -205,6 +206,15 @@ async function run(request: Request) {
     console.error('sendPredictionReminders failed', error);
   }
 
+  // Monday morning: last week's Weekly Six recap, or a comeback message.
+  // Wrapped so a delivery problem can never fail the sync.
+  let roundRecaps = { usersNotified: 0, deadSubscriptions: 0 };
+  try {
+    roundRecaps = await sendRoundRecaps(supabase);
+  } catch (error) {
+    console.error('sendRoundRecaps failed', error);
+  }
+
   const hasProviderErrors = Object.values(competitionResults).some((result) => 'error' in result);
   return NextResponse.json({
     competitions: competitionResults,
@@ -218,6 +228,7 @@ async function run(request: Request) {
     brainScored,
     notifications,
     reminders,
+    roundRecaps,
     ...(purgeSeed ? { purgedSeedMatches: purgedMatches, purgedSeedTeams: purgedTeams } : {}),
   }, { status: hasProviderErrors ? 502 : 200 });
 }

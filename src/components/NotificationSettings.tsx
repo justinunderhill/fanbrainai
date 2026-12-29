@@ -107,7 +107,7 @@ export function NotificationSettings() {
   return (
     <section className={wrap}>
       <p className="flex items-center gap-2 text-sm font-black text-pitch-200"><Bell size={16} /> Result notifications</p>
-      <p className="mt-1 text-sm text-pitch-300">A ping when your predicted matches finish, plus a nudge before kickoffs you haven&apos;t called.</p>
+      <p className="mt-1 text-sm text-pitch-300">A ping when your predicted matches finish, a nudge before kickoffs you haven&apos;t called, and a Weekly Six message on Mondays.</p>
 
       <div className="mt-4 flex flex-wrap gap-3">
         {env.permission === 'granted' ? (

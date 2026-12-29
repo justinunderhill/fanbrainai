@@ -92,41 +92,49 @@ type RoundRow = {
   starts_at: string;
   round_matches: { match: { status: string; kickoff_time: string } | null }[];
 };
-type PlayedRow = { match: { round_matches: { round: { number: number } }[] } };
+export type PlayedRow = { match: { round_matches: { round: { number: number } }[] } };
 
-/** The signed-in player's round streak, or null if it can't be worked out. */
-export async function fetchRoundStreak(supabase: SupabaseClient, userId: string, now = Date.now()): Promise<RoundStreak | null> {
-  const current = roundNumberAt(now);
-  try {
-    const [roundsResult, picks] = await Promise.all([
-      supabase
-        .from('rounds')
-        .select('number, starts_at, round_matches(match:matches(status, kickoff_time))')
-        .lte('number', current)
-        .order('number')
-        .overrideTypes<RoundRow[], { merge: false }>(),
-      fetchAllPages<PlayedRow>((from, to) =>
-        supabase
-          .from('predictions')
-          .select('id, match:matches!inner(round_matches!inner(round:rounds!inner(number)))')
-          .eq('user_id', userId)
-          .order('id')
-          .range(from, to)
-          .overrideTypes<PlayedRow[], { merge: false }>(),
-      ),
-    ]);
-    if (roundsResult.error) throw new Error(roundsResult.error.message);
+/** Select list for PlayedRow: the rounds a pick's match belongs to. Picks outside the Weekly Six drop out. */
+export const PLAYED_ROUNDS_SELECT = 'id, match:matches!inner(round_matches!inner(round:rounds!inner(number)))';
 
-    const rounds = (roundsResult.data ?? [])
+/** Every round up to this week's that had matches to play. */
+export async function loadStreakRounds(supabase: SupabaseClient, now: number): Promise<StreakRound[]> {
+  const { data, error } = await supabase
+    .from('rounds')
+    .select('number, starts_at, round_matches(match:matches(status, kickoff_time))')
+    .lte('number', roundNumberAt(now))
+    .order('number')
+    .overrideTypes<RoundRow[], { merge: false }>();
+  if (error) throw new Error(error.message);
+  return (
+    (data ?? [])
       // A round with no matches couldn't be played, so it can't be missed.
       .filter((r) => r.round_matches.length > 0)
       .map((r) => ({
         number: r.number,
         startsAt: r.starts_at,
         open: r.round_matches.some(({ match }) => match?.status === 'scheduled' && Date.parse(match.kickoff_time) > now),
-      }));
+      }))
+  );
+}
+
+/** The signed-in player's round streak, or null if it can't be worked out. */
+export async function fetchRoundStreak(supabase: SupabaseClient, userId: string, now = Date.now()): Promise<RoundStreak | null> {
+  try {
+    const [rounds, picks] = await Promise.all([
+      loadStreakRounds(supabase, now),
+      fetchAllPages<PlayedRow>((from, to) =>
+        supabase
+          .from('predictions')
+          .select(PLAYED_ROUNDS_SELECT)
+          .eq('user_id', userId)
+          .order('id')
+          .range(from, to)
+          .overrideTypes<PlayedRow[], { merge: false }>(),
+      ),
+    ]);
     const played = new Set(picks.flatMap((p) => p.match.round_matches.map((rm) => rm.round.number)));
-    return roundStreak(rounds, played, current);
+    return roundStreak(rounds, played, roundNumberAt(now));
   } catch (error) {
     console.error('round streak failed', error);
     return null;

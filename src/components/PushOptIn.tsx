@@ -73,7 +73,7 @@ export function PushOptIn({ active }: { active: boolean }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black text-white">Get a ping when your result is in</p>
           <p className="mt-1 text-sm text-gray-300">
-            We&apos;ll notify you only about matches you predicted — your score and points, nothing else.
+            Your scores and points, a nudge before kickoff, and a Weekly Six message on Mondays. Nothing else.
           </p>
           {error && <p className="mt-2 text-sm text-coral">{error}</p>}
           <button onClick={enable} disabled={busy} className="btn btn-primary mt-3 px-4 py-2 text-sm">

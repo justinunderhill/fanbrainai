@@ -60,6 +60,14 @@ export function ordinal(n: number) {
   return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
 }
 
+/** How a finished round went against the Brain. */
+export function brainLine(points: number, brain: number) {
+  const gap = points - brain;
+  if (gap > 0) return `You beat the Brain by ${gap}`;
+  if (gap < 0) return `The Brain beat you by ${-gap}`;
+  return 'You drew with the Brain';
+}
+
 export type TableView = 'round' | 'season' | 'all';
 
 export type RoundInfo = { number: number; startsAt: string; endsAt: string; lastResultAt: string | null };

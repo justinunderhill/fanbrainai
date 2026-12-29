@@ -34,6 +34,13 @@ export type RoundRecap = {
   waiting: number;
 };
 
+/** Select list for RecapPick rows; filter on match.round_matches.round.number. */
+export const RECAP_PICK_SELECT =
+  'predicted_home_score, predicted_away_score, points_awarded, bonus_points, ' +
+  'match:matches!inner(status, kickoff_time, home_score, away_score, ' +
+  'home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name), ' +
+  'round_matches!inner(round:rounds!inner(number)))';
+
 /** Sum up a finished round for one player, or null if none of their picks has a result. */
 export function buildRoundRecap(round: number, table: SixTableRow[], picks: RecapPick[], userId: string): RoundRecap | null {
   const ranked = rankRows(table);
@@ -76,12 +83,7 @@ export async function fetchRoundRecap(supabase: SupabaseClient, userId: string, 
       getSixTable(round, round, null),
       supabase
         .from('predictions')
-        .select(
-          'predicted_home_score, predicted_away_score, points_awarded, bonus_points, ' +
-            'match:matches!inner(status, kickoff_time, home_score, away_score, ' +
-            'home_team:teams!matches_home_team_id_fkey(name), away_team:teams!matches_away_team_id_fkey(name), ' +
-            'round_matches!inner(round:rounds!inner(number)))',
-        )
+        .select(RECAP_PICK_SELECT)
         .eq('user_id', userId)
         .eq('match.round_matches.round.number', round)
         .overrideTypes<RecapPick[], { merge: false }>(),
