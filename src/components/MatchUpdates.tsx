@@ -54,11 +54,12 @@ export function RefreshResults() {
       type="button"
       onClick={() => startTransition(() => router.refresh())}
       disabled={pending}
-      className="btn btn-ghost px-4 py-2 text-sm"
+      className="btn btn-ghost h-11 w-11 shrink-0 p-0 text-sm sm:w-auto sm:px-4"
       aria-label="Refresh match results"
     >
       <RefreshCw size={16} className={pending ? 'animate-spin' : undefined} />
-      {pending ? 'Refreshing…' : 'Refresh results'}
+      {/* Icon only on phones, so the tabs beside it keep their space. */}
+      <span className="hidden sm:inline">{pending ? 'Refreshing…' : 'Refresh results'}</span>
     </button>
   );
 }

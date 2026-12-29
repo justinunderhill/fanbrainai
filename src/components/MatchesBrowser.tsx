@@ -44,7 +44,7 @@ export function MatchesBrowser({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
         <nav aria-label="Which matches" className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-pitch-800 p-1 sm:max-w-xs">
           <TabLink href={href('upcoming')} active={view === 'upcoming'} count={upcomingCount}>
             Upcoming
@@ -107,12 +107,12 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors ${
+      className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold transition-colors ${
         active ? 'bg-gold text-ink' : 'text-pitch-200 hover:text-chalk'
       }`}
     >
       {children}
-      <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${active ? 'bg-ink/15' : 'bg-pitch-700 text-pitch-300'}`}>{count}</span>
+      <span className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums sm:px-2 ${active ? 'bg-ink/15' : 'bg-pitch-700 text-pitch-300'}`}>{count}</span>
     </Link>
   );
 }

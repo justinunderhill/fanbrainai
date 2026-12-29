@@ -26,9 +26,9 @@ export function MatchRow({ match, competition, predicted = false, yourClub = fal
   return (
     <Link
       href={`/matches/${match.id}`}
-      className="flex min-h-[4.5rem] items-center gap-3 rounded-2xl bg-pitch-800 px-3.5 py-3 transition-colors hover:bg-pitch-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
+      className="flex min-h-[4.5rem] items-center gap-2 rounded-2xl bg-pitch-800 px-3 py-3 sm:gap-3 sm:px-3.5 transition-colors hover:bg-pitch-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
     >
-      <span className="w-12 shrink-0 text-center">
+      <span className={`shrink-0 text-center sm:w-12 ${match.status === 'final' ? 'w-6' : 'w-12'}`}>
         {match.status === 'live' ? (
           <span className="inline-flex items-center gap-1 text-sm font-extrabold uppercase text-gold">
             <span className="h-2 w-2 animate-pulse rounded-full bg-gold" aria-hidden="true" />
@@ -55,8 +55,8 @@ export function MatchRow({ match, competition, predicted = false, yourClub = fal
         ))}
       </span>
 
-      <span className="flex w-24 shrink-0 flex-col items-end gap-1.5 text-right text-xs font-bold">
-        {competition && <span className="truncate text-pitch-300">{competition}</span>}
+      <span className="flex w-[5.5rem] shrink-0 flex-col sm:w-24 items-end gap-1.5 text-right text-xs font-bold">
+        {competition && <span className="max-w-full truncate text-pitch-300">{competition}</span>}
         {yourClub && <span className="rounded-full bg-chalk px-2 py-0.5 text-ink">Your club</span>}
         {predicted ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-pitch-600 px-2 py-0.5 text-chalk">
