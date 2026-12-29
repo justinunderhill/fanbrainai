@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Brain, Loader2, Lock, Minus, Plus, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { TeamBadge } from '@/components/TeamBadge';
@@ -73,6 +74,7 @@ export function WeeklySix({
 }) {
   const { user, loading: authLoading } = useAuth();
   const signedIn = Boolean(user);
+  const router = useRouter();
 
   const savedPicks = useMemo(() => {
     const map: Record<string, Pick> = {};
@@ -239,6 +241,8 @@ export function WeeklySix({
       });
       setStampKey((k) => k + 1);
       thunk();
+      // The first pick of a round counts towards the round streak, which the server works out.
+      if (Object.keys(saved).length === 0) router.refresh();
     }
     if (failed.length) {
       const locked = failed.some((f) => f.error?.message.toLowerCase().includes('locked'));

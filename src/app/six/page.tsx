@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { RoundStreakCard } from '@/components/RoundStreakCard';
 import { TeamBadge } from '@/components/TeamBadge';
 import { SetupNotice } from '@/components/SetupNotice';
 import { WeeklySix, type SixBrainPick, type SixMatch, type SixPrediction } from '@/components/WeeklySix';
+import { fetchRoundStreak, type RoundStreak } from '@/lib/round-streak';
 import { roundNumberAt } from '@/lib/rounds';
 import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
@@ -99,6 +101,7 @@ export default async function SixPage({ searchParams }: { searchParams: Promise<
 
   let predictions: SixPrediction[] = [];
   let bigCall: string | null = null;
+  let streak: RoundStreak | null = null;
   let clubTeamIds: string[] = [];
   let clubMatches: (MatchWithTeams & { predicted: boolean })[] = [];
   if (userId) {
@@ -127,16 +130,18 @@ export default async function SixPage({ searchParams }: { searchParams: Promise<
         clubMatches = others.map((m) => ({ ...m, predicted: picked.has(m.id) }));
       }
     }
-    const [predictionResult, bigCallResult] = await Promise.all([
+    const [predictionResult, bigCallResult, roundStreak] = await Promise.all([
       supabase
         .from('predictions')
         .select('match_id, predicted_home_score, predicted_away_score, predicted_winner_team_id, points_awarded, bonus_points')
         .eq('user_id', userId)
         .in('match_id', matches.map((m) => m.id)),
       supabase.from('big_calls').select('match_id').eq('user_id', userId).eq('round_id', round.id).maybeSingle(),
+      fetchRoundStreak(supabase, userId, now),
     ]);
     predictions = (predictionResult.data ?? []) as SixPrediction[];
     bigCall = bigCallResult.data?.match_id ?? null;
+    streak = roundStreak;
   }
 
   const tabs = rounds.map((r) => ({
@@ -180,6 +185,9 @@ export default async function SixPage({ searchParams }: { searchParams: Promise<
           brainPicks={brainPicks}
           clubTeamIds={clubTeamIds}
         />
+      </div>
+      <div className="mx-auto mt-3 max-w-xl">
+        <RoundStreakCard streak={streak} />
       </div>
       {userId && clubTeamIds.length === 0 && (
         <Link

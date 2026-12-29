@@ -6,10 +6,12 @@ import { FanProfileTraits } from '@/components/FanProfileTraits';
 import { NextActionCard } from '@/components/NextActionCard';
 import { NotificationSettings } from '@/components/NotificationSettings';
 import { ProfileProgression } from '@/components/ProfileProgression';
+import { RoundStreakCard } from '@/components/RoundStreakCard';
 import { SetupNotice } from '@/components/SetupNotice';
 import { getActiveCompetitions } from '@/lib/data/public';
 import { buildNextAction, fetchNextUnpredictedMatch } from '@/lib/next-action';
 import { summarizeRecentPicks } from '@/lib/profile-progression';
+import { fetchRoundStreak } from '@/lib/round-streak';
 import { currentStreak } from '@/lib/scoring';
 import { getAuthUserId } from '@/lib/supabase/auth';
 import { hasSupabasePublicEnv } from '@/lib/supabase/config';
@@ -45,7 +47,7 @@ export default async function ProfilePage() {
   // None of these depend on each other — only on the user id resolved above.
   // Each pick carries the bits of its match the streak and next action need,
   // instead of fetching every match in the database.
-  const [{ data: profile }, { data: userRow }, predictions, activeCompetitions, nextMatch] = await Promise.all([
+  const [{ data: profile }, { data: userRow }, predictions, activeCompetitions, nextMatch, roundStreak] = await Promise.all([
     supabase.from('fan_profiles').select('*').eq('user_id', userId).maybeSingle(),
     supabase.from('users').select('display_name').eq('id', userId).maybeSingle(),
     fetchAllPages<ProfilePrediction>((from, to) =>
@@ -62,6 +64,7 @@ export default async function ProfilePage() {
     }),
     getActiveCompetitions(),
     fetchNextUnpredictedMatch(supabase),
+    fetchRoundStreak(supabase, userId),
   ]);
   const nextAction = buildNextAction({
     signedIn: true,
@@ -103,6 +106,8 @@ export default async function ProfilePage() {
           </p>
         )}
       </div>
+
+      <RoundStreakCard streak={roundStreak} />
 
       {!profile ? (
         <section className="rounded-3xl bg-pitch-800 p-5">
