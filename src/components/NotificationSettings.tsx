@@ -2,40 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import { Bell, BellOff, Check, Loader2, Send, Share, Smartphone } from 'lucide-react';
-import { pushSupported, syncPushSubscription, VAPID_PUBLIC_KEY } from '@/lib/push';
-
-type Env = {
-  supported: boolean;
-  permission: NotificationPermission | 'unsupported';
-  isIOS: boolean;
-  isStandalone: boolean;
-};
-
-function readEnv(): Env {
-  const supported = pushSupported() && Boolean(VAPID_PUBLIC_KEY);
-  const permission = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  // iPadOS 13+ reports as desktop Safari, so also treat touch-capable "Macs" as iOS.
-  const isIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
-  const isStandalone =
-    (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) ||
-    (typeof navigator !== 'undefined' && (navigator as { standalone?: boolean }).standalone === true);
-  return { supported, permission, isIOS, isStandalone };
-}
+import { readPushEnv, syncPushSubscription, type PushEnv } from '@/lib/push';
 
 /** Notification controls: enable alerts, send a test push to verify delivery on
  *  this device, or (on un-installed iOS) prompt to add the app to the home screen
  *  — the only way iOS exposes the Push API. */
 export function NotificationSettings() {
-  const [env, setEnv] = useState<Env | null>(null);
+  const [env, setEnv] = useState<PushEnv | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     // Notification/navigator APIs are client-only, so read them after mount to
-    // avoid a hydration mismatch (same pattern as PushOptIn).
+    // avoid a hydration mismatch (same pattern as AlertsCard).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEnv(readEnv());
+    setEnv(readPushEnv());
   }, []);
 
   if (!env) return null;
@@ -51,7 +32,7 @@ export function NotificationSettings() {
       }
       const saved = await syncPushSubscription();
       setStatus(saved ? 'Notifications are on. Send a test below to check this device.' : 'Could not finish enabling notifications. Please try again.');
-      setEnv(readEnv());
+      setEnv(readPushEnv());
     } catch {
       setStatus('Could not enable notifications. Please try again.');
     } finally {

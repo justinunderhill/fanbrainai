@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Brain, Loader2, Lock, Minus, Plus, Volume2, VolumeX, Zap } from 'lucide-react';
+import { AlertsCard } from '@/components/AlertsCard';
 import { useAuth } from '@/components/AuthProvider';
 import { TeamBadge } from '@/components/TeamBadge';
 import { createClient } from '@/lib/supabase/browser';
@@ -93,6 +94,7 @@ export function WeeklySix({
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [stampKey, setStampKey] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
+  const [offerAlerts, setOfferAlerts] = useState(false);
 
   // Picks lock one by one at kickoff, so keep the clock moving while the page is open.
   useEffect(() => {
@@ -241,6 +243,7 @@ export function WeeklySix({
       });
       setStampKey((k) => k + 1);
       thunk();
+      setOfferAlerts(true);
       // The first pick of a round counts towards the round streak, which the server works out.
       if (Object.keys(saved).length === 0) router.refresh();
     }
@@ -535,6 +538,7 @@ export function WeeklySix({
         <p aria-live="polite" className={`min-h-5 text-center text-sm font-semibold ${message?.tone === 'error' ? 'text-coral' : 'text-pitch-200'}`}>
           {message?.text}
         </p>
+        <AlertsCard active={offerAlerts} />
       </div>
     </div>
   );

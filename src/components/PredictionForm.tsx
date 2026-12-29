@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Flame, Loader2, Sparkles } from 'lucide-react';
 import type { MatchWithTeams, Prediction, PredictionStyle } from '@/lib/types';
-import { PushOptIn } from '@/components/PushOptIn';
+import { AlertsCard } from '@/components/AlertsCard';
 import { SignInToPredictPanel } from '@/components/SignInToPredictPanel';
 import { TeamBadge } from '@/components/TeamBadge';
 import { useAuth } from '@/components/AuthProvider';
@@ -75,7 +75,7 @@ export function PredictionForm({
   // need an extra "does a row exist?" round trip first.
   const [hasRow, setHasRow] = useState(isEditing);
   // Flips true only after a brand-new prediction is saved, which is when we offer
-  // result notifications (PushOptIn self-gates on support + prior dismissal).
+  // alerts (AlertsCard checks support and earlier answers itself).
   const [offerPush, setOfferPush] = useState(false);
   const [renderedAt] = useState(() => Date.now());
   // The score/style the current verdict was generated for, so an edit that only
@@ -367,7 +367,7 @@ export function PredictionForm({
         </div>
       )}
 
-      <PushOptIn active={offerPush} />
+      <AlertsCard active={offerPush} className="mt-4" />
     </section>
   );
 }

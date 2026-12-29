@@ -48,3 +48,23 @@ export async function syncPushSubscription(): Promise<boolean> {
   });
   return response.ok;
 }
+
+/** What this browser allows. Client-only: call after mount. */
+export type PushEnv = {
+  supported: boolean;
+  permission: NotificationPermission | 'unsupported';
+  isIOS: boolean;
+  isStandalone: boolean;
+};
+
+export function readPushEnv(): PushEnv {
+  const supported = pushSupported() && Boolean(VAPID_PUBLIC_KEY);
+  const permission = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  // iPadOS 13+ reports as desktop Safari, so also treat touch-capable "Macs" as iOS.
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
+  const isStandalone =
+    (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches) ||
+    (typeof navigator !== 'undefined' && (navigator as { standalone?: boolean }).standalone === true);
+  return { supported, permission, isIOS, isStandalone };
+}

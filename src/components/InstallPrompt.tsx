@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Download, Share, SquarePlus, X } from 'lucide-react';
+import { ALERTS_CARD_EVENT } from '@/components/AlertsCard';
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -57,15 +58,18 @@ export function InstallPrompt() {
       setShowIosHint(true);
     }
 
-    const onInstalled = () => {
+    const hide = () => {
       setDeferred(null);
       setShowIosHint(false);
     };
-    window.addEventListener('appinstalled', onInstalled);
+    window.addEventListener('appinstalled', hide);
+    // Hidden for this visit only: the alerts card needs the space, and it can come back next time.
+    window.addEventListener(ALERTS_CARD_EVENT, hide);
 
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
+      window.removeEventListener('appinstalled', hide);
+      window.removeEventListener(ALERTS_CARD_EVENT, hide);
     };
   }, []);
 
