@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CollapsibleShare } from '@/components/CollapsibleShare';
+import { ShareButton } from '@/components/ShareButton';
 import { CompetitionFilter } from '@/components/CompetitionFilter';
 import { SetupNotice } from '@/components/SetupNotice';
 import { StandingsView } from '@/components/StandingsView';
@@ -76,12 +76,9 @@ export default async function LeaderboardPage({
                 Your private leagues
               </Link>
             </p>
-            <CollapsibleShare
-              buttonLabel="Share the board"
+            <ShareButton
               path="/leaderboard"
               title="FanBrain leaderboard"
-              heading="Share the board"
-              blurb="Challenge your group chat to climb it."
               shareText="These are the sharpest football fan brains on FanBrain. Think you can beat them?"
             />
           </div>

@@ -4,7 +4,7 @@ import { MatchDayList, MatchRow, type RowFlags } from '@/components/MatchRow';
 import { NextActionCard } from '@/components/NextActionCard';
 import { ResultsRecap, type RecapItem } from '@/components/ResultsRecap';
 import { SetupNotice } from '@/components/SetupNotice';
-import { ShareButtons } from '@/components/ShareButtons';
+import { ShareButton } from '@/components/ShareButton';
 import { TeamBadge } from '@/components/TeamBadge';
 import {
   getCompetitions,
@@ -233,15 +233,17 @@ export default async function Home() {
         </section>
       )}
 
-      <section>
-        <SectionHeading title="Bring your mates" />
-        <ShareButtons
+      <section className="flex items-center gap-4 rounded-3xl bg-pitch-800 p-4 sm:p-5">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-3xl font-extrabold uppercase leading-none">Bring your mates</h2>
+          <p className="mt-1 text-sm text-pitch-200">More rivals, more bragging rights.</p>
+        </div>
+        <ShareButton
           path="/"
-          showImage={false}
           title="FanBrain AI"
-          heading="Invite friends to FanBrain"
-          blurb="More rivals on the tables, more bragging rights. Share the app with your group."
-          shareText="Predicting the PSL, Premier League and Champions League on FanBrain AI. Make your calls and see if you can beat the Brain."
+          label="Invite"
+          className="btn btn-primary shrink-0 px-5 py-2.5"
+          shareText="I'm predicting the football on FanBrain. Make your calls and see if you can beat the Brain:"
         />
       </section>
     </div>
