@@ -73,7 +73,7 @@ Return only the debrief text — no preamble, no quotation marks.`;
 
 /** The only personality types a fan profile may be classified as. */
 export const FAN_PERSONALITY_TYPES = [
-  'The Safe Banker',
+  'The Safe Pair of Hands',
   'The Chaos Analyst',
   'The Underdog Prophet',
   'The Heart Pick Hero',
@@ -92,7 +92,7 @@ Classify this fan into exactly one of these types: ${FAN_PERSONALITY_TYPES.join(
 
 Use only prediction behaviour — never infer sensitive personal traits. Write the summary like a fun, shareable scouting report on their fan brain: punchy, sporty, a little cheeky, the kind of read someone would screenshot and send to the group chat.
 
-${NO_BETTING_RULE} The one exception: "Banker" may appear inside the type name The Safe Banker.
+${NO_BETTING_RULE}
 
 Fan name: ${params.displayName}
 Prediction summary:
